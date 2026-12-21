@@ -46,7 +46,7 @@ button,a,label,input,select{touch-action:manipulation}
 input.dup{border-color:#B83818;box-shadow:0 0 0 2px rgba(184,56,24,.25)}
 input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:rgba(232,223,206,.55);border:1px solid var(--outline);border-radius:12px;padding:10px 12px;width:100%}
 input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--seer);outline-offset:2px}
-button{font:inherit;font-weight:700;font-size:15px;min-height:48px;padding:10px 20px;border-radius:12px;border:1px solid transparent;background:var(--muted);color:var(--on);cursor:pointer;transition:background .12s,opacity .12s}
+button{font:inherit;font-weight:700;font-size:15px;min-height:48px;padding:10px 20px;border-radius:12px;border:1px solid transparent;background:var(--muted);color:var(--on);cursor:pointer;transition:background .15s,opacity .15s,transform .12s,box-shadow .15s,filter .15s,color .15s,border-color .15s}
 button:hover{filter:brightness(1.08)}
 .card button{background:rgba(232,223,206,.55);border-color:var(--outline);color:var(--ink)}
 .card button:hover{background:var(--pshadow);filter:none}
@@ -99,7 +99,7 @@ body.ingame.host #scene .title{padding:0 60px}
 #cfgsheet h2{font-family:"Pirata One",serif;font-weight:400;font-size:30px;margin:0 0 12px;color:#1C1917}
 #cfgsheet p{margin:0 0 16px;color:#3D3935}
 #cfgsheet .srow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #E3D9C8}
-#cfgsheet .srow span,#cfgsheet .srow label{font-weight:500;margin:0;font-size:16px;color:#1C1917}
+#cfgsheet .srow span,#cfgsheet .srow label{white-space:nowrap;font-weight:500;margin:0;font-size:16px;color:#1C1917}
 #cfgsheet button{min-height:44px;border-radius:12px;background:#ECE3D3;color:#1C1917;border:1px solid #D6CCBA}
 #cfgsheet #mcmus[aria-pressed=true]{background:var(--seer);border-color:var(--seer)}
 #cfgsheet #cfgmain>button,#cfgsheet #cfgend>button{display:block;width:100%;margin-top:10px}
@@ -178,6 +178,37 @@ body.ingame button.main,body.ingame .card button.main{background:linear-gradient
 body.ingame button.main::before,body.ingame button.main::after{content:"";display:inline-block;width:18px;height:2px;border-radius:1px;background:var(--seer);vertical-align:middle;margin:0 12px}
 body.ingame button.main:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #000}
 body.ingame button.main:disabled{opacity:.35}
+/* ---------- motion ---------- */
+@media (prefers-reduced-motion:no-preference){
+button:active:not(:disabled){transform:scale(.97)}
+@media (hover:hover){button:hover:not(:disabled){filter:brightness(1.07)}}
+@keyframes pgUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes pop{0%{transform:scale(1)}45%{transform:scale(1.07)}100%{transform:scale(1)}}
+@keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}
+#main.pg-in>.card:not([data-fx]):not(.elim){animation:pgUp .45s cubic-bezier(.2,.8,.2,1) both}
+#main.pg-in>.card:nth-child(2){animation-delay:.1s}#main.pg-in>.card:nth-child(3){animation-delay:.2s}
+#main.pg-in>.card:not([data-fx]):not(.elim)>*,#main.pg-in .modes>*{animation:pgUp .42s cubic-bezier(.2,.8,.2,1) both}
+#main.pg-in>.card>:nth-child(1),#main.pg-in .modes>:nth-child(1){animation-delay:0.11s}
+#main.pg-in>.card>:nth-child(2),#main.pg-in .modes>:nth-child(2){animation-delay:0.17s}
+#main.pg-in>.card>:nth-child(3),#main.pg-in .modes>:nth-child(3){animation-delay:0.23s}
+#main.pg-in>.card>:nth-child(4),#main.pg-in .modes>:nth-child(4){animation-delay:0.29s}
+#main.pg-in>.card>:nth-child(5),#main.pg-in .modes>:nth-child(5){animation-delay:0.35s}
+#main.pg-in>.card>:nth-child(6),#main.pg-in .modes>:nth-child(6){animation-delay:0.41s}
+#main.pg-in>.card>:nth-child(7),#main.pg-in .modes>:nth-child(7){animation-delay:0.47s}
+#main.pg-in>.card>:nth-child(8),#main.pg-in .modes>:nth-child(8){animation-delay:0.53s}
+#main.pg-in>.card>:nth-child(9),#main.pg-in .modes>:nth-child(9){animation-delay:0.59s}
+#main.pg-in>.card>:nth-child(10),#main.pg-in .modes>:nth-child(10){animation-delay:0.65s}
+#main.pg-in>.card>:nth-child(11),#main.pg-in .modes>:nth-child(11){animation-delay:0.71s}
+#main.pg-in>.card>:nth-child(12),#main.pg-in .modes>:nth-child(12){animation-delay:0.77s}
+#main.pg-in>.row,#main.pg-in>div:not(.card){animation:pgUp .42s .35s cubic-bezier(.2,.8,.2,1) both}
+.pick.pop,.chip.pop{animation:pop .28s ease-out}
+#mctext.txt-in{animation:fadeIn .5s ease-out}
+#scene .title.ttl-in{animation:fadeIn .6s ease-out}
+#cfgsheet:not([hidden]){animation:fadeIn .2s ease-out}
+#cfgsheet:not([hidden]) .sh{animation:sheetUp .32s cubic-bezier(.2,.8,.2,1)}
+#cfgmain:not([hidden]),#cfgend:not([hidden]){animation:fadeIn .25s ease-out}
+}
 #rfx{position:fixed;inset:0;z-index:30;background:#0b0a09}
 #rfx img{position:fixed;object-fit:cover;object-position:center;border-radius:14px;box-shadow:0 24px 48px -12px #000}
 #rfx small{position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));text-align:center;color:#9C9488;font-size:13px;opacity:0;transition:opacity .4s}
@@ -213,7 +244,7 @@ body.ingame button.main:disabled{opacity:.35}
 <div id="cfgmain"><h2 id="cfgttl">Réglages</h2>
 <div class="srow novoice"><span>La voix du maître du jeu</span><button id="mcstop">Couper la voix</button></div>
 <div class="srow"><span>Musique d’ambiance</span><button id="mcmus" aria-pressed="true">Activée</button></div>
-<div class="srow"><label for="cfgvol">Volume de la musique</label><input type="range" id="cfgvol" min="0" max="1" step="0.05" style="width:50%;padding:0;accent-color:var(--seer)"></div>
+<div class="srow"><label for="cfgvol">Volume de la musique</label><input type="range" id="cfgvol" min="0" max="1" step="0.05" style="width:45%;padding:0;accent-color:var(--seer)"></div>
 <button id="endask" class="danger">Terminer la partie</button>
 <button id="cfgclose">Fermer</button></div>
 <div id="cfgend" hidden><h2>Terminer la partie ?</h2><p>La partie en cours s’arrête et vous revenez au choix du mode de jeu. Les prénoms et les réglages sont gardés.</p>
@@ -275,7 +306,12 @@ const fresh=(names)=>({phase:'setup',names:names||[],step:0,nb:8,countsFor:0,alt
 let tts=null,sample=null;
 const mc=$('#mc');
 let sayAt=0,tapAt=0,pgKey='',pgPr=null;
-function cap(t){S.lastText=t;sayAt=Date.now();$('#mctext').textContent=t;$('#mcrep').disabled=!t;mc.classList.remove('hide');}
+/* motion helpers: restart a CSS entrance animation; pop the option just tapped */
+function animIn(el,cls){if(!el)return;el.classList.remove(cls);void el.offsetWidth;el.classList.add(cls);}
+let tapSel=null;
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-pick],[data-pp]');tapSel=t?(t.dataset.pick!=null?`[data-pick="${t.dataset.pick}"]`:`[data-pp="${t.dataset.pp}"]`):null;},{capture:true});
+function popTapped(){if(!tapSel)return;const el=document.querySelector('#main '+tapSel);tapSel=null;if(el&&el.classList.contains('sel'))animIn(el,'pop');}
+function cap(t){S.lastText=t;sayAt=Date.now();if($('#mctext').textContent!==t)animIn($('#mctext'),'txt-in');$('#mctext').textContent=t;$('#mcrep').disabled=!t;mc.classList.remove('hide');}
 function speakState(on){mc.classList.toggle('speaking',on);duck(on);}
 /* voices: '' = automatic, 'g:<name>' = Google voice (needs GOOGLE_TTS_KEY), 'c:<name>' = Claude voice (claude.ai only), 'b:<voiceURI>' = browser voice */
 let frVoices=[];
@@ -354,10 +390,11 @@ async function say(text){
 document.addEventListener('click',()=>{tapAt=Date.now();},{capture:true});
 function pageChanged(){const k=[S.phase,S.step,S.elimI,S.deal&&S.deal.i,S.deal&&S.deal.shown,S.night,S.secondVote].join('|'),pr=CUR&&CUR.pr;
  const ch=k!==pgKey||pr!==pgPr;pgKey=k;pgPr=pr;
- if(!ch||IS_PLAYER)return;
+ if(!ch||IS_PLAYER)return ch;
  if(Date.now()-tapAt<800&&sayAt<tapAt){hush();
   /* « Réécouter » only replays the text of the page on screen */
-  S.lastText='';$('#mctext').textContent='';$('#mcrep').disabled=true;}}
+  S.lastText='';$('#mctext').textContent='';$('#mcrep').disabled=true;}
+ return ch;}
 function hush(){sayTok++;try{gSrc&&gSrc.stop();}catch(e){}gSrc=null;try{tts&&tts.stop();}catch(e){}try{speechSynthesis.cancel();}catch(e){}speakState(false);}
 $('#mcstop').onclick=hush;
 $('#mcrep').onclick=()=>S.lastText&&say(S.lastText);
@@ -656,7 +693,7 @@ function revealFX(){
 }
 new MutationObserver(revealFX).observe(document.documentElement,{childList:true,subtree:true});
 function render(){
- pageChanged();
+ const ch=pageChanged(),oldTtl=$('#ttl').textContent;
  document.body.classList.toggle('ingame',S.phase!=='setup');
  document.body.classList.toggle('mj',S.mode==='mj');
  document.body.classList.toggle('isnight',S.phase==='night');
@@ -665,6 +702,9 @@ function render(){
  $('#sub').textContent=S.phase==='setup'?'Un maître du jeu qui raconte la partie à voix haute':sc().t+' · '+(S.night?`Nuit ${S.night}`:'Avant la première nuit')+` · ${alive().length} en vie`;
  setScene(['dawn','debate','vote','hunter','servante','end'].includes(S.phase));
  $('#main').innerHTML=CUR&&!CUR.hidden?curHTML(CUR):V[S.phase]();
+ if(ch)animIn($('#main'),'pg-in');else $('#main').classList.remove('pg-in');
+ if(oldTtl!==$('#ttl').textContent)animIn($('#scene .title'),'ttl-in');
+ popTapped();
  if(S.phase==='setup'&&!CUR)bindSetup();
  if(S.mode==='mj'&&!['setup','deal'].includes(S.phase))$('#main').insertAdjacentHTML('beforeend',`<div class="card"><button data-a="mjroles">${S.showRoles?'Cacher les rôles':'Voir les rôles de tous (maître du jeu)'}</button>${S.showRoles?`<table style="margin-top:10px"><tbody>${S.players.map(p=>`<tr><td>${esc(p.name)}${S.lovers.includes(p.id)?' ♥':''}${S.charmed.includes(p.id)?' (charmé)':''}</td><td class="${isWolf(p)?'loups':''}">${esc(rname(p))}${p.infected?' (infecté)':''}</td><td class="${p.alive?'alive':'mute'}">${p.alive?'En vie':'Mort'}</td></tr>`).join('')}</tbody></table>`:''}</div>`);
  if(S.step==='lobby'&&S.phase==='setup')drawQR();
@@ -884,7 +924,11 @@ function syncNet(){
 
 /* ---------- player phone ---------- */
 const PS={code:(new URLSearchParams(location.search).get('salle')||'').toUpperCase(),name:'',priv:{},pub:{},joined:false,err:'',cur:null,curId:null,show:false};
-function renderPlayer(){
+let plKey='';
+function renderPlayer(){renderPlayer0();
+ const k=[PS.joined,PS.kicked,PS.priv.prompt&&PS.priv.prompt.id,PS.pub.phase,PS.pub.night,PS.show,!!PS.priv.info].join('|');
+ if(k!==plKey){plKey=k;animIn($('#main'),'pg-in');}else $('#main').classList.remove('pg-in');popTapped();}
+function renderPlayer0(){
  document.body.classList.add('ingame');
  $('#ttl').textContent=PS.pub.village||'Loups-garous';
  $('#sub').textContent=PS.joined?(PS.pub.scen?PS.pub.scen+' · ':'')+(PS.pub.night?'Nuit '+PS.pub.night:'Salle '+PS.code):'Rejoindre une partie';
