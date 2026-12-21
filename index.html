@@ -97,13 +97,15 @@ p.big{font-size:17px;line-height:1.65}
 .modes{display:grid;gap:10px;margin-top:12px}
 .card .mode{text-align:left;padding:14px 16px;display:flex;flex-direction:column;gap:4px;font-weight:400}
 .mode b{font-size:17px}.mode span{font-size:14px;color:var(--stone)}.mode em{font-style:normal;font-size:13px;font-weight:700;color:var(--primary)}
-.lobbyqr{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.lobbyqr{display:flex;flex-direction:column;gap:14px;align-items:center;margin-top:10px;text-align:center}
 #qr{background:var(--paper);padding:10px;border-radius:10px;line-height:0;border:1px solid var(--outline)}#qr:empty{display:none}
-.code{font-family:"Pirata One",serif;font-size:52px;letter-spacing:8px;color:var(--primary);line-height:1}
+.code{font-family:"DM Sans",system-ui,sans-serif;font-weight:700;font-size:40px;letter-spacing:10px;padding-left:10px;color:var(--primary);line-height:1}
 .lobby{display:grid;gap:6px}.lp{display:flex;gap:6px;align-items:center}.card .lp button{min-width:44px;min-height:40px;padding:6px}
 .nmb{width:24px;text-align:center;color:var(--stone)}
 .chip{display:inline-block;padding:3px 10px;border-radius:99px;background:var(--muted);color:var(--on);font-size:13px;font-weight:700;margin:2px}
 .card .chip{background:var(--pshadow);color:var(--ink);border:1px solid var(--outline)}
+.plbl{margin:14px 0 6px;text-align:center;font-size:13px;font-weight:700;color:var(--ink-muted,#57534E)}
+.plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px;margin:0 0 4px}.plist .chip{margin:0;padding:6px 8px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card .chip.loups{background:var(--primary);border-color:var(--primary);color:#fff}
 .card .chip.solo{background:var(--solitaire);border-color:var(--solitaire);color:#fff}
 .card .chip.ok{background:var(--village);border-color:var(--village);color:#fff}
@@ -556,8 +558,8 @@ ${S.netErr?`<p class="warn">${esc(S.netErr)}</p>`:''}
 ${FBC?`<p></p><div class="row"><button class="grow" data-a="join">Rejoindre une partie avec un code</button></div>`:''}</div>`;
  if(S.step==='lobby'){const k=S.order.length;return `<div class="card reveal">
 <h2>Salle ${esc(S.code)}</h2>
-<p>Chaque joueur scanne ce code avec son téléphone, ou ouvre l’adresse ci-dessous et tape <b>${esc(S.code)}</b>.</p>
-<div class="lobbyqr"><div id="qr"></div><div><div class="code">${esc(S.code)}</div><p class="mute" style="word-break:break-all">${esc(joinURL())}</p></div></div>
+<p>Chaque joueur scanne ce code avec son téléphone, ou ouvre l’app, touche « Rejoindre une partie avec un code » et tape <b>${esc(S.code)}</b>.</p>
+<div class="lobbyqr"><div id="qr"></div><div class="code">${esc(S.code)}</div></div>
 </div>
 <div class="card"><h2>Les joueurs (${k})</h2>
 <p class="mute">Rangez-les <b>dans l’ordre où vous êtes assis</b>, dans le sens des aiguilles d’une montre : le Renard, le Montreur d’ours et le Chevalier en ont besoin.</p>
@@ -768,7 +770,7 @@ ${info.alive?`<h2>${night?'La nuit est tombée':'Le village est réveillé'}</h2
 <button class="gold" id="hold" style="margin-top:8px">${PS.show?'Cacher ma carte':'Voir ma carte'}</button>
 ${PS.show?`<div style="margin-top:18px">${art(info.role,'big')}<h2>${esc(info.rn)}</h2><p>${esc(ROLES[info.role]?.d||'')}</p>${info.mates?`<p class="warn">${esc(info.mates)}</p>`:''}${info.note?`<p class="warn">${esc(info.note)}</p>`:''}</div>`:''}
 </div>
-<div class="card"><p class="mute">En vie : ${(PS.pub.alive||[]).map(n=>`<span class="chip">${esc(n)}</span>`).join(' ')}</p>${(PS.pub.dead||[]).length?`<p class="mute">Morts : ${PS.pub.dead.map(d=>`<span class="chip">${esc(d.n)} · ${esc(d.r)}</span>`).join(' ')}</p>`:''}</div>`;
+<div class="card"><p class="plbl" style="margin-top:0">En vie</p><div class="plist">${(PS.pub.alive||[]).map(n=>`<span class="chip">${esc(n)}</span>`).join('')}</div>${(PS.pub.dead||[]).length?`<p class="plbl">Morts</p><div class="plist">${PS.pub.dead.map(d=>`<span class="chip" style="grid-column:1/-1">${esc(d.n)} · ${esc(d.r)}</span>`).join('')}</div>`:''}</div>`;
  $('#hold').onclick=()=>{PS.show=!PS.show;renderPlayer();};
 }
 document.addEventListener('click',e=>{if(IS_PLAYER)promptClick(e,PS.cur,renderPlayer);});
@@ -1074,11 +1076,11 @@ V.hunter=()=>`<div class="card reveal"><h2>Le dernier tir du chasseur</h2><p cla
 /* ---------- day ---------- */
 let tick=null;
 function startDebate(){S.phase='debate';S.left=S.cfg.debate;S.running=false;render();}
-const aliveChips=()=>alive().map(p=>`<span class="chip">${esc(p.name)}${p.revealed?' · idiot, ne vote plus':''}</span>`).join(' ');
+const aliveChips=()=>alive().map(p=>`<span class="chip"${p.revealed?' style="grid-column:1/-1"':''}>${esc(p.name)}${p.revealed?' · idiot, ne vote plus':''}</span>`).join(' ');
 V.debate=()=>`<div class="card c-day"><h2>Le débat</h2><p>Accusez, défendez-vous, mentez avec talent. Qui sont les loups ?</p>
 <div class="timer" id="tm">${fmt(S.left)}</div>
 <div class="row" style="justify-content:center;margin-top:10px"><button class="gold" data-a="timer">${S.running?'Pause':'Lancer le chrono'}</button><button class="main" data-a="tovote">Passer au vote</button></div>
-<p class="mute" style="margin-top:14px">En vie : ${aliveChips()}</p></div>`;
+<p class="plbl">En vie</p><div class="plist">${aliveChips()}</div></div>`;
 function fmt(s){return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;}
 function toggleTimer(){
  if(S.running){clearInterval(tick);S.running=false;render();return;}
