@@ -99,7 +99,7 @@ body.ingame.host #scene .title{padding:0 60px}
 #cfgsheet h2{font-family:"Pirata One",serif;font-weight:400;font-size:30px;margin:0 0 12px;color:#1C1917}
 #cfgsheet p{margin:0 0 16px;color:#3D3935}
 #cfgsheet .srow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #E3D9C8}
-#cfgsheet .srow span{font-weight:500}
+#cfgsheet .srow span,#cfgsheet .srow label{font-weight:500;margin:0;font-size:16px;color:#1C1917}
 #cfgsheet button{min-height:44px;border-radius:12px;background:#ECE3D3;color:#1C1917;border:1px solid #D6CCBA}
 #cfgsheet #mcmus[aria-pressed=true]{background:var(--seer);border-color:var(--seer)}
 #cfgsheet #cfgmain>button,#cfgsheet #cfgend>button{display:block;width:100%;margin-top:10px}
@@ -213,6 +213,7 @@ body.ingame button.main:disabled{opacity:.35}
 <div id="cfgmain"><h2 id="cfgttl">Réglages</h2>
 <div class="srow novoice"><span>La voix du maître du jeu</span><button id="mcstop">Couper la voix</button></div>
 <div class="srow"><span>Musique d’ambiance</span><button id="mcmus" aria-pressed="true">Activée</button></div>
+<div class="srow"><label for="cfgvol">Volume de la musique</label><input type="range" id="cfgvol" min="0" max="1" step="0.05" style="width:50%;padding:0;accent-color:var(--seer)"></div>
 <button id="endask" class="danger">Terminer la partie</button>
 <button id="cfgclose">Fermer</button></div>
 <div id="cfgend" hidden><h2>Terminer la partie ?</h2><p>La partie en cours s’arrête et vous revenez au choix du mode de jeu. Les prénoms et les réglages sont gardés.</p>
@@ -337,7 +338,7 @@ async function speakGoogle(text,voice){
 }
 async function say(text){
  cap(text);hush();
- if(!S.cfg.audio||S.mode==='mj')return;
+ if(!S.cfg.audio||S.mode==='mj'||window.LG_MUTE)return;
  const v=S.cfg.voice||'';
  if(gOn()&&(v.startsWith('g:')||!v)){try{return await speakGoogle(text,v.slice(2)||GDEF);}catch(e){gFails++;S.gErr=String(e&&e.message||e);console.warn(e);}}
  const useClaude=tts&&(v.startsWith('c:')||(!v&&!frVoices.length));
@@ -411,9 +412,10 @@ function ambStop(fade=2){
 function musBtn(){const b=$('#mcmus');b.setAttribute('aria-pressed',!!S.cfg.music);b.textContent=S.cfg.music?'Activée':'Coupée';}
 $('#mcmus').onclick=()=>{S.cfg.music=!S.cfg.music;if(S.cfg.music){if(S.phase==='night')ambStart();}else ambStop(.8);musBtn();};
 /* settings sheet (wheel at the top right, host device during a game) */
-function cfgOpen(){musBtn();$('#cfgmain').hidden=false;$('#cfgend').hidden=true;$('#cfgsheet').hidden=false;$('#mcstop').focus();if(S.mode==='mj')$('#mcmus').focus();}
+function cfgOpen(){musBtn();$('#cfgvol').value=S.cfg.vol;$('#cfgmain').hidden=false;$('#cfgend').hidden=true;$('#cfgsheet').hidden=false;$('#mcstop').focus();if(S.mode==='mj')$('#mcmus').focus();}
 function cfgClose(){$('#cfgsheet').hidden=true;$('#gear').focus();}
-$('#gear').onclick=cfgOpen;$('#cfgclose').onclick=cfgClose;
+$('#gear').onclick=cfgOpen;
+$('#cfgvol').oninput=e=>{S.cfg.vol=+e.target.value;duck(amb.ducked);};$('#cfgclose').onclick=cfgClose;
 $('#cfgsheet').addEventListener('click',e=>{if(e.target.id==='cfgsheet')cfgClose();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#cfgsheet').hidden)cfgClose();});
 $('#endask').onclick=()=>{$('#cfgmain').hidden=true;$('#cfgend').hidden=false;$('#endno').focus();};
@@ -738,20 +740,10 @@ ${S.edit?groups.map(g=>`<h3 class="grp">${g}</h3><div class="roles">${ORDER.filt
 ${GKEY?`<optgroup label="Voix Google, très naturelles">${GVOICES.map(([k,l])=>`<option value="g:${k}"${S.cfg.voice==='g:'+k?' selected':''}>${l}</option>`).join('')}</optgroup>`:''}
 ${frVoices.length?`<optgroup label="Voix de cet appareil">${frVoices.map(v=>`<option value="b:${esc(v.voiceURI)}"${S.cfg.voice==='b:'+v.voiceURI?' selected':''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}</optgroup>`:''}
 ${tts?`<optgroup label="Voix Claude (dans claude.ai seulement)">${[['default','Voix par défaut'],['buttery','Chaude'],['airy','Aérienne'],['glassy','Cristalline'],['rounded','Ronde']].map(([k,l])=>`<option value="c:${k}"${S.cfg.voice==='c:'+k?' selected':''}>${l}</option>`).join('')}</optgroup>`:''}
-</select></div>
+</select><button id="test" style="margin-top:8px">Écouter cette voix</button></div>
 <div><label for="debate">Temps de débat</label><select id="debate">${[60,120,180,240,300,420].map(s=>`<option value="${s}"${S.cfg.debate===s?' selected':''}>${s/60} min</option>`).join('')}</select></div>
 </div>
-<div class="row" style="margin-top:12px"><label class="row novoice" style="margin:0;gap:8px"><input type="checkbox" id="audio" style="width:22px;height:22px"${S.cfg.audio?' checked':''}> Narration à voix haute</label>
-<label class="row novoice" style="margin:0;gap:8px"><input type="checkbox" id="ai" style="width:22px;height:22px"${S.cfg.ai?' checked':''}> Récits inventés par l’IA</label>
-<label class="row" style="margin:0;gap:8px"><input type="checkbox" id="music" style="width:22px;height:22px"${S.cfg.music?' checked':''}> Musique la nuit</label>
-<button id="test" class="novoice">Écouter cette voix</button><button id="testm">Écouter la musique</button></div>
-<div class="grid novoice" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr));margin-top:12px">
-<div><label for="rate">Vitesse de la voix : <output id="rateo">${S.cfg.rate.toFixed(2)}</output></label><input type="range" id="rate" min="0.6" max="1.5" step="0.05" value="${S.cfg.rate}" style="padding:0;accent-color:var(--gold)"></div>
-<div><label for="pitch">Grave ou aigu : <output id="pitcho">${S.cfg.pitch.toFixed(2)}</output></label><input type="range" id="pitch" min="0.5" max="1.5" step="0.05" value="${S.cfg.pitch}" style="padding:0;accent-color:var(--gold)"></div>
-</div>
-<p class="mute novoice" style="margin:6px 0 0">${frVoices.length?`${frVoices.length} voix française${frVoices.length>1?'s':''} sur cet appareil. Le réglage grave ou aigu ne s’applique qu’aux voix de l’appareil.`:'Aucune voix française trouvée sur cet appareil pour l’instant. Sur ordinateur, Chrome et Edge en proposent ; sur Mac et iPhone, vous pouvez en télécharger dans les réglages d’accessibilité (Contenu énoncé).'}</p>
-<div style="margin-top:12px;max-width:320px"><label for="vol">Volume de la musique</label><input type="range" id="vol" min="0" max="1" step="0.05" value="${S.cfg.vol}" style="padding:0;accent-color:var(--gold)"></div>
-<p class="mute" id="caps" style="margin-top:10px"></p>
+<label class="row" style="margin:14px 0 0;gap:8px"><input type="checkbox" id="music" style="width:22px;height:22px"${S.cfg.music?' checked':''}> Musique d’ambiance la nuit</label>
 </div>
 <div class="row"><button data-a="step" data-v="${S.mode==='online'?'lobby':2}">Retour</button><button class="main big grow" id="go"${ok?'':' disabled'}>Distribuer les cartes</button></div>`;
 };
@@ -768,20 +760,13 @@ function bindSetup(){
  document.querySelectorAll('.nm input').forEach(e=>{e.oninput=()=>{S.names[+e.dataset.i]=e.value;checkNames();};e.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();const nx=$('#name'+(+e.dataset.i+1));if(nx)nx.focus();else document.querySelector('[data-a=step][data-v="3"]').click();}};});
  checkNames();
  if(S.step!==3)return;
- $('#caps').textContent=(GKEY?(S.gErr&&!gOn()?`Voix Google indisponible pour l’instant (${S.gErr}) : le maître du jeu utilise la voix de l’appareil. `:'Voix Google activées : elles demandent une connexion internet. '):'')+(sample?'Récits inventés par l’IA disponibles.':'Récits par l’IA indisponibles ici (ils ne marchent que dans claude.ai) : le maître du jeu utilise des textes prévus à l’avance.');
  $('#sug')&&($('#sug').onclick=()=>{S._manual=false;S.alt=false;S.counts=suggest(S.nb);render();});
  $('#alt')&&($('#alt').onclick=()=>{S._manual=false;S.alt=true;S.counts=suggest(S.nb,true);render();});
  $('#edit').onclick=()=>{S.edit=!S.edit;render();};
  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{S._manual=true;const k=b.dataset.c,R=ROLES[k],d=+b.dataset.d;
   if(R.exact)S.counts[k]=d>0?R.exact:0;else S.counts[k]=Math.min(R.max||1,Math.max(0,S.counts[k]+d));render();});
  ['voice','debate','scen'].forEach(id=>$('#'+id).onchange=e=>{S.cfg[id]=id==='debate'?+e.target.value:e.target.value;});
- $('#audio').onchange=e=>S.cfg.audio=e.target.checked;
- $('#ai').onchange=e=>S.cfg.ai=e.target.checked;
  $('#music').onchange=e=>{S.cfg.music=e.target.checked;if(!S.cfg.music)ambStop(.5);};
- $('#vol').oninput=e=>{S.cfg.vol=+e.target.value;duck(false);};
- $('#testm').onclick=()=>{if(amb.on){ambStop(1);$('#testm').textContent='Écouter la musique';}else{ambStart(true);$('#testm').textContent='Arrêter la musique';}};
- $('#rate').oninput=e=>{S.cfg.rate=+e.target.value;$('#rateo').textContent=S.cfg.rate.toFixed(2);};
- $('#pitch').oninput=e=>{S.cfg.pitch=+e.target.value;$('#pitcho').textContent=S.cfg.pitch.toFixed(2);};
  $('#test').onclick=()=>say('Approchez, approchez, et écoutez bien. Je vais vous conter une histoire de loups et de villageois… et c’est vous qui en serez les héros.');
  $('#go').onclick=startGame;
 }
@@ -1367,7 +1352,7 @@ function start(data){
  let rs=null;try{rs=JSON.parse(sessionStorage.getItem('lg-restart')||'null');sessionStorage.removeItem('lg-restart');}catch(e){}
  S=data&&data.phase?Object.assign(fresh(),data):rs?Object.assign(fresh(),rs,{step:0}):fresh();
  if(S.phase!=='setup'||S.mode==='online'){const k={names:S.players.length?S.players.map(p=>p.name):S.names,cfg:S.cfg,counts:S.counts,nb:S.nb,countsFor:S.countsFor};S=Object.assign(fresh(),k);if(S.counts)S.step=0;}
- S.cfg={...fresh().cfg,...S.cfg};
+ S.cfg={...fresh().cfg,...S.cfg,audio:true,ai:true,rate:1,pitch:1};
  if(S.phase==='debate')S.running=false;
  if(S.lastText&&S.phase!=='setup')cap(S.lastText);
  musBtn();document.body.classList.add('host');
