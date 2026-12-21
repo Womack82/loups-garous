@@ -40,6 +40,24 @@ Les deux derniers modes marchent sans aucune configuration.
 
 Ces clés ne sont pas des secrets : elles peuvent être publiques. Ce sont les règles de la base qui protègent les données. Chaque joueur ne peut lire que sa propre carte, et seul le maître du jeu voit les réponses.
 
+## Voix naturelles avec Google Cloud Text-to-Speech (facultatif)
+
+Sans configuration, le maître du jeu parle avec la voix de l'appareil. Pour des voix beaucoup plus naturelles (voix « Chirp 3 HD »), qui sont les mêmes sur tous les appareils :
+
+1. **Activer la facturation.** Dans la console Firebase, passez le projet au forfait **Blaze** (en bas à gauche : « Mettre à niveau »). Google exige une carte bancaire, même pour rester dans la partie gratuite.
+2. **Fixer une alerte de budget.** Dans <https://console.cloud.google.com/billing>, ouvrez **Budgets et alertes** et créez un budget de 5 € avec alerte par e-mail.
+3. **Activer l'API.** Ouvrez <https://console.cloud.google.com/apis/library/texttospeech.googleapis.com>, choisissez votre projet en haut de la page, puis cliquez sur **Activer**.
+4. **Créer la clé.** Dans <https://console.cloud.google.com/apis/credentials>, cliquez sur **Créer des identifiants › Clé API**, puis modifiez la clé :
+   - **Restrictions relatives aux applications** : *Sites Web*, ajoutez `https://womack82.github.io/*` ;
+   - **Restrictions relatives aux API** : *Restreindre la clé*, cochez uniquement **Cloud Text-to-Speech API** ;
+   - Enregistrez.
+5. **Limiter l'usage (conseillé).** Dans <https://console.cloud.google.com/apis/api/texttospeech.googleapis.com/quotas>, baissez le nombre de requêtes par minute, par exemple à 60.
+6. Mettez la clé dans `firebase-config.js` : `window.GOOGLE_TTS_KEY = "AIza…";`
+
+La clé est visible dans le code de la page, mais elle ne fonctionne que depuis votre site et uniquement pour la synthèse vocale. Le quota et l'alerte de budget limitent le risque en cas d'abus. Une partie représente environ 10 000 à 20 000 caractères, très en dessous du quota gratuit mensuel de Google. Consultez la grille tarifaire actuelle de Google pour les montants exacts.
+
+Ensuite, dans l'écran des cartes, choisissez une voix dans « Voix Google, très naturelles » et écoutez-la. Si le service ne répond pas, l'app reprend automatiquement la voix de l'appareil.
+
 ## Voix et musique
 
 La voix du maître du jeu est celle du navigateur. Vous pouvez choisir la voix française, sa vitesse et son ton, et l'écouter avant de jouer. Chrome et Edge proposent de bonnes voix. Sur iPhone et Mac, d'autres voix se téléchargent dans Réglages › Accessibilité › Contenu énoncé. La musique de nuit est générée directement par l'app.

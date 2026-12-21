@@ -9,3 +9,8 @@ window.FIREBASE_CONFIG = { config: {
   messagingSenderId: "296130312205",
   appId: "1:296130312205:web:e0a90698f3fb4c4ba8fd44"
 } };
+
+/* Clé Google Cloud Text-to-Speech pour les voix naturelles (facultatif).
+   Mettez la clé entre guillemets, par exemple "AIza…". Elle doit être restreinte au site womack82.github.io
+   et à l'API Cloud Text-to-Speech (voir le README). Tant que c'est null, l'app utilise la voix de l'appareil. */
+window.GOOGLE_TTS_KEY = null;

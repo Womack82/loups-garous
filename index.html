@@ -194,7 +194,7 @@ let tts=null,sample=null;
 const mc=$('#mc');
 function cap(t){S.lastText=t;$('#mctext').textContent=t;mc.classList.remove('hide');}
 function speakState(on){mc.classList.toggle('speaking',on);duck(on);}
-/* voices: '' = automatic, 'c:<name>' = Claude voice (claude.ai only), 'b:<voiceURI>' = browser voice */
+/* voices: '' = automatic, 'g:<name>' = Google voice (needs GOOGLE_TTS_KEY), 'c:<name>' = Claude voice (claude.ai only), 'b:<voiceURI>' = browser voice */
 let frVoices=[];
 const VPREF=/(google|amélie|amelie|thomas|audrey|aurélie|marie|daniel|natural|premium|enhanced|neural|online)/i;
 function loadVoices(){try{frVoices=speechSynthesis.getVoices().filter(v=>/^fr/i.test(v.lang)).sort((a,b)=>(VPREF.test(b.name)-VPREF.test(a.name))||a.name.localeCompare(b.name));}catch(e){frVoices=[];}}
@@ -215,10 +215,49 @@ function speakBrowser(text){
   speakState(true);next();
  });
 }
+/* ---------- Google Cloud Text-to-Speech (natural voices; key restricted to this site, set in firebase-config.js) ---------- */
+const GKEY=window.GOOGLE_TTS_KEY||null;
+const GVOICES=[['Charon','Charon · voix d’homme, posée'],['Algenib','Algenib · voix d’homme, rauque'],['Iapetus','Iapetus · voix d’homme, claire'],['Orus','Orus · voix d’homme, ferme'],['Enceladus','Enceladus · voix d’homme, soufflée'],['Schedar','Schedar · voix d’homme, égale'],
+ ['Gacrux','Gacrux · voix de femme, mûre'],['Sulafat','Sulafat · voix de femme, chaleureuse'],['Despina','Despina · voix de femme, douce'],['Kore','Kore · voix de femme, ferme'],['Aoede','Aoede · voix de femme, légère'],['Achernar','Achernar · voix de femme, feutrée']];
+const GDEF='Charon';
+const gCache=new Map();let gSrc=null,gFails=0,gRateOK=true;
+function actx(){return amb.ctx||(amb.ctx=new (window.AudioContext||window.webkitAudioContext)());}
+/* phones only allow sound that a touch has unlocked */
+document.addEventListener('pointerdown',()=>{try{const c=actx();if(c.state!=='running')c.resume();}catch(e){}},{capture:true});
+const gOn=()=>!!GKEY&&gFails<2;
+function gChunks(t,max=1200){if(t.length<=max)return [t];const out=[];let cur='';for(const s of t.match(/[^.!?…]+[.!?…]*\s*/g)||[t]){if((cur+s).length>max&&cur){out.push(cur);cur='';}cur+=s;}if(cur)out.push(cur);return out;}
+async function gFetch(text,voice){
+ const rate=Math.min(1.5,Math.max(.7,S.cfg.rate||1));
+ const k=voice+'|'+rate+'|'+text;if(gCache.has(k))return gCache.get(k);
+ const call=withRate=>fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key='+encodeURIComponent(GKEY),{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({input:{text},voice:{languageCode:'fr-FR',name:'fr-FR-Chirp3-HD-'+voice},audioConfig:{audioEncoding:'MP3',...(withRate&&rate!==1?{speakingRate:rate}:{})}})});
+ let r=await call(gRateOK);
+ if(r.status===400&&gRateOK&&rate!==1){gRateOK=false;r=await call(false);}
+ if(!r.ok)throw new Error('erreur '+r.status);
+ const j=await r.json();const bin=atob(j.audioContent||'');const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+ const buf=await new Promise((res,rej)=>actx().decodeAudioData(u.buffer,res,rej));
+ if(gCache.size>40)gCache.delete(gCache.keys().next().value);gCache.set(k,buf);return buf;
+}
+async function speakGoogle(text,voice){
+ const tok=++sayTok;const parts=gChunks(text);
+ try{speechSynthesis.cancel();}catch(e){}
+ speakState(true);
+ try{
+  let next=gFetch(parts[0],voice);
+  for(let i=0;i<parts.length;i++){
+   const buf=await next;if(tok!==sayTok)return;
+   if(i+1<parts.length)next=gFetch(parts[i+1],voice);
+   await new Promise(res=>{const C=actx();C.resume();const s=C.createBufferSource();s.buffer=buf;s.connect(C.destination);gSrc=s;s.onended=res;s.start();});
+   gSrc=null;if(tok!==sayTok)return;
+  }
+  gFails=0;
+ }finally{if(tok===sayTok)speakState(false);}
+}
 async function say(text){
  cap(text);
  if(!S.cfg.audio)return;
  const v=S.cfg.voice||'';
+ if(gOn()&&(v.startsWith('g:')||!v)){try{return await speakGoogle(text,v.slice(2)||GDEF);}catch(e){gFails++;S.gErr=String(e&&e.message||e);console.warn(e);}}
  const useClaude=tts&&(v.startsWith('c:')||(!v&&!frVoices.length));
  if(useClaude){
   try{speakState(true);const cv=v.slice(2);await tts.speak(text,{language:'fr',rate:Math.min(1.5,Math.max(.7,S.cfg.rate||1)),...(cv&&cv!=='default'?{voice:cv}:{})});}
@@ -228,7 +267,7 @@ async function say(text){
  }
  if('speechSynthesis' in window)return speakBrowser(text);
 }
-function hush(){sayTok++;try{tts&&tts.stop();}catch(e){}try{speechSynthesis.cancel();}catch(e){}speakState(false);}
+function hush(){sayTok++;try{gSrc&&gSrc.stop();}catch(e){}gSrc=null;try{tts&&tts.stop();}catch(e){}try{speechSynthesis.cancel();}catch(e){}speakState(false);}
 $('#mcstop').onclick=hush;
 $('#mcrep').onclick=()=>S.lastText&&say(S.lastText);
 
@@ -554,7 +593,8 @@ ${S.edit?groups.map(g=>`<h3 class="grp">${g}</h3><div class="roles">${ORDER.filt
 <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">
 <div><label for="scen">Scénario</label><select id="scen"><option value="">Au hasard (change à chaque partie)</option>${SCENKEYS.map(k=>`<option value="${k}"${S.cfg.scen===k?' selected':''}>${SCEN[k].t}</option>`).join('')}</select></div>
 
-<div><label for="voice">Voix du maître du jeu</label><select id="voice"><option value="">Automatique (meilleure voix française)</option>
+<div><label for="voice">Voix du maître du jeu</label><select id="voice"><option value="">Automatique (meilleure voix disponible)</option>
+${GKEY?`<optgroup label="Voix Google, très naturelles">${GVOICES.map(([k,l])=>`<option value="g:${k}"${S.cfg.voice==='g:'+k?' selected':''}>${l}</option>`).join('')}</optgroup>`:''}
 ${frVoices.length?`<optgroup label="Voix de cet appareil">${frVoices.map(v=>`<option value="b:${esc(v.voiceURI)}"${S.cfg.voice==='b:'+v.voiceURI?' selected':''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}</optgroup>`:''}
 ${tts?`<optgroup label="Voix Claude (dans claude.ai seulement)">${[['default','Voix par défaut'],['buttery','Chaude'],['airy','Aérienne'],['glassy','Cristalline'],['rounded','Ronde']].map(([k,l])=>`<option value="c:${k}"${S.cfg.voice==='c:'+k?' selected':''}>${l}</option>`).join('')}</optgroup>`:''}
 </select></div>
@@ -579,7 +619,7 @@ function readNames(){S.names=Array.from({length:S.nb},(_,i)=>(S.names[i]||'').tr
 function bindSetup(){
  document.querySelectorAll('.nm input').forEach(e=>{e.oninput=()=>{S.names[+e.dataset.i]=e.value;};e.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();const nx=$('#name'+(+e.dataset.i+1));if(nx)nx.focus();else document.querySelector('[data-a=step][data-v="3"]').click();}};});
  if(S.step!==3)return;
- $('#caps').textContent=sample?'Récits inventés par l’IA disponibles.':'Récits par l’IA indisponibles ici (ils ne marchent que dans claude.ai) : le maître du jeu utilise des textes prévus à l’avance.';
+ $('#caps').textContent=(GKEY?(S.gErr&&!gOn()?`Voix Google indisponible pour l’instant (${S.gErr}) : le maître du jeu utilise la voix de l’appareil. `:'Voix Google activées : elles demandent une connexion internet. '):'')+(sample?'Récits inventés par l’IA disponibles.':'Récits par l’IA indisponibles ici (ils ne marchent que dans claude.ai) : le maître du jeu utilise des textes prévus à l’avance.');
  $('#sug')&&($('#sug').onclick=()=>{S._manual=false;S.alt=false;S.counts=suggest(S.nb);render();});
  $('#alt')&&($('#alt').onclick=()=>{S._manual=false;S.alt=true;S.counts=suggest(S.nb,true);render();});
  $('#edit').onclick=()=>{S.edit=!S.edit;render();};
