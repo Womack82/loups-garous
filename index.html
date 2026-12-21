@@ -117,6 +117,11 @@ body.mj.isnight #mc,body.mj .novoice,body.mj #mcstop,body.mj #mcrep{display:none
 .read{background:var(--ink);color:var(--paper);border-radius:12px;padding:14px 16px;margin:0 0 16px;text-align:left}
 .read span{display:block;font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:var(--seer);font-weight:700}
 .read p{margin:6px 0 0;font-size:19px;line-height:1.5}
+#rfx{position:fixed;inset:0;z-index:30;background:#0b0a09}
+#rfx img{position:fixed;object-fit:cover;object-position:center 40%;border-radius:14px;box-shadow:0 24px 48px -12px #000}
+#rfx small{position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));text-align:center;color:#9C9488;font-size:13px;opacity:0;transition:opacity .4s}
+#rfx.hint small{opacity:1}
+.card.fx-wait{visibility:hidden}
 #splash{position:fixed;inset:0;z-index:20;background:var(--surface) url(img/accueil.jpg) center/cover;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:48px 24px 56px;text-align:center;transition:opacity .6s}
 #splash::before{content:"";position:absolute;inset:0;background:linear-gradient(rgba(22,20,19,.55),rgba(22,20,19,0) 40%,rgba(22,20,19,0) 70%,rgba(22,20,19,.7))}
 #splash>*{position:relative}
@@ -526,6 +531,34 @@ function setScene(day){document.body.classList.toggle('day',day);document.body.c
 
 /* ---------- render ---------- */
 const V={};
+/* card reveal: the drawing alone, as big as the screen allows, then it glides into its place in the card */
+let fxDone='';
+function revealFX(){
+ const c=document.querySelector('.card[data-fx]');if(!c||c.dataset.fx===fxDone)return;fxDone=c.dataset.fx;
+ const tgt=c.querySelector('img.art.big');if(!tgt)return;
+ const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ c.classList.add('fx-wait');
+ const ov=document.createElement('div');ov.id='rfx';ov.innerHTML=`<img src="${tgt.getAttribute('src')}" alt=""><small>Touchez pour continuer</small>`;document.body.appendChild(ov);
+ const im=ov.querySelector('img');const W=innerWidth,H=innerHeight,m=10;
+ let w=Math.min(W-2*m,(H-2*m-30)*600/804),h=w*804/600;
+ const from={left:(W-w)/2,top:(H-h)/2-12,width:w,height:h};const px=o=>({left:o.left+'px',top:o.top+'px',width:o.width+'px',height:o.height+'px'});
+ Object.assign(im.style,px(from));
+ im.animate([{opacity:0,transform:'scale(.96)'},{opacity:1,transform:'none'}],{duration:RM?150:450,easing:'ease-out'});
+ const t1=setTimeout(()=>ov.classList.add('hint'),900);
+ let go=false;const next=()=>{if(go)return;go=true;clearTimeout(t1);clearTimeout(t2);ov.classList.remove('hint');glide();};
+ const t2=setTimeout(next,window.LG_FAST?20:2200);ov.addEventListener('click',next);
+ function glide(){
+  if(!document.body.contains(c)){ov.remove();return;}
+  c.classList.remove('fx-wait');scrollTo(0,0);const r=tgt.getBoundingClientRect();const to={left:r.left,top:r.top,width:r.width,height:r.height};
+  if(RM){ov.animate([{opacity:1},{opacity:0}],{duration:250}).finished.then(()=>ov.remove());return;}
+  const E='cubic-bezier(.2,.8,.2,1)';tgt.style.visibility='hidden';
+  ov.animate([{background:'rgba(11,10,9,1)'},{background:'rgba(11,10,9,0)'}],{duration:650,fill:'forwards'});
+  c.animate([{opacity:0,transform:'translateY(16px) scale(.97)'},{opacity:1,transform:'none'}],{duration:600,delay:120,easing:E,fill:'backwards'});
+  [...c.children].filter(e=>e!==tgt).forEach((e,i)=>e.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:420,delay:520+i*100,easing:'ease-out',fill:'backwards'}));
+  im.animate([{...px(from),borderRadius:'14px'},{...px(to),borderRadius:'10px',boxShadow:'none'}],{duration:750,easing:E,fill:'forwards'}).finished.then(()=>{tgt.style.visibility='';ov.remove();});
+ }
+}
+new MutationObserver(revealFX).observe(document.documentElement,{childList:true,subtree:true});
 function render(){
  document.body.classList.toggle('ingame',S.phase!=='setup');
  document.body.classList.toggle('mj',S.mode==='mj');
@@ -794,7 +827,7 @@ function promptHTML(pr,st){
  else body=`<div style="text-align:center"><button class="gold big" data-pc>${esc(pr.confirm||'J’ai compris')}</button></div>`;
  const top=!pr.card&&pr.title&&rk?`<div class="ph">${art(rk)}<div>${pr.head?`<p class="mute" style="font-size:13px">${esc(pr.head)}</p>`:''}<h2>${esc(pr.title)}</h2></div></div>`
   :`${pr.head?`<p class="mute">${esc(pr.head)}</p>`:''}${card}${pr.title&&!pr.card?`<h2>${esc(pr.title)}</h2>`:''}`;
- return `<div class="card ${ccls(pr.card||rk)}${pr.kind==='pick'||rk&&!pr.card?'':' reveal'}">${top}${read}${hint}${pr.text?`<p class="big">${esc(pr.text)}</p>`:''}${pr.note?`<p class="warn">${esc(pr.note)}</p>`:''}${body}</div>`;
+ return `<div class="card ${ccls(pr.card||rk)}${pr.kind==='pick'||rk&&!pr.card?'':' reveal'}"${pr.fx?` data-fx="${esc(pr.fx)}"`:''}>${top}${read}${hint}${pr.text?`<p class="big">${esc(pr.text)}</p>`:''}${pr.note?`<p class="warn">${esc(pr.note)}</p>`:''}${body}</div>`;
 }
 const guardHTML=g=>`<div class="card reveal"><h2>${esc(g)}</h2><p>${esc(S.phase==='night'?'Prends l’appareil. Les autres gardent les yeux fermés.':'Prends l’appareil et regarde-le discrètement.')}</p><button class="main big" data-pg>Je suis ${esc(g)}</button></div>`;
 function curHTML(c){return c.guard?guardHTML(c.guard):promptHTML(c.pr,c.st);}
@@ -855,7 +888,7 @@ function matesText(p){
 async function dealOnline(){
  S.ready={};render();
  say('Chacun découvre sa carte sur son téléphone. Cachez bien votre écran.');
- await Promise.all(S.players.map(p=>askOne(p.id,{kind:'info',head:`${p.name}, voici ta carte`,card:p.role,text:matesText(p),confirm:'J’ai retenu'}).then(()=>{S.ready[p.id]=true;render();})));
+ await Promise.all(S.players.map(p=>askOne(p.id,{kind:'info',head:`${p.name}, voici ta carte`,card:p.role,fx:'card'+Date.now(),text:matesText(p),confirm:'J’ai retenu'}).then(()=>{S.ready[p.id]=true;render();})));
  startIntro();
 }
 async function startIntro(){
@@ -868,7 +901,7 @@ V.deal=()=>{
  const p=P(S.deal.i);const r=ROLES[p.role];
  if(!S.deal.shown)return `<div class="card reveal"><img class="art back" src="img/dos.jpg" alt=""><p class="mute">Carte ${S.deal.i+1} sur ${S.players.length}</p><h2>${esc(p.name)}</h2><p>Prends l’appareil, assure-toi que personne ne regarde, puis touche le bouton.</p><button class="main big" data-a="show">Voir ma carte</button></div>`;
  const extra=matesText(p);
- return `<div class="card reveal ${ccls(p.role)}">${art(p.role,'big')}<p class="mute">${esc(p.name)}, tu es</p><h2>${r.n}</h2><p>${r.d}</p>
+ return `<div class="card reveal ${ccls(p.role)}" data-fx="deal${S.deal.i}-${p.id}">${art(p.role,'big')}<p class="mute">${esc(p.name)}, tu es</p><h2>${r.n}</h2><p>${r.d}</p>
  ${extra?`<p class="warn">${esc(extra)}</p>`:''}
  <button class="gold big" data-a="hide">J’ai retenu, je cache</button></div>`;
 };
@@ -926,7 +959,7 @@ const NH=()=>S.mode==='centre'||S.mode==='mj'?`Nuit ${S.night} · les autres gar
 const STEP={
  async voleur(){const v=who('voleur');const both=S.reserve.every(k=>WOLFROLES.includes(k));
   const r=await ask1(v.id,{kind:'choice',head:NH(),title:'Le voleur',text:`Les deux cartes cachées au centre : ${S.reserve.map(k=>ROLES[k].n).join(' et ')}.`,note:both?'Deux loups : tu dois en prendre un.':'',buttons:[...S.reserve.map((k,i)=>({v:i,label:'Prendre : '+ROLES[k].n})),...(both?[]:[{v:-1,label:'Garder ma carte'}])]});
-  if(r>=0){const nr=S.reserve[r];S.reserve[r]='voleur';v.role=nr;await ask1(v.id,{kind:'info',head:'Ta nouvelle carte',card:nr,text:matesText(v)});}},
+  if(r>=0){const nr=S.reserve[r];S.reserve[r]='voleur';v.role=nr;await ask1(v.id,{kind:'info',head:'Ta nouvelle carte',card:nr,fx:'vol'+Date.now(),text:matesText(v)});}},
  async cupidon(){const c=who('cupidon');S.lovers=await ask1(c.id,{kind:'pick',head:NH(),title:'Cupidon',text:'Choisis les deux amoureux.',options:opts(alive()),n:2,confirm:'Unir ces deux cœurs'});},
  async amoureux(){await ask(S.lovers,{kind:'info',head:NH(),title:'Les amoureux',text:`${P(S.lovers[0]).name} et ${P(S.lovers[1]).name} sont liés pour la vie. Votre but : survivre ensemble, quitte à trahir votre camp.`,confirm:'Nous nous sommes reconnus'});},
  async enfant(){const c=who('enfant');S.mentor=(await ask1(c.id,{kind:'pick',head:NH(),title:'L’enfant sauvage',text:'Choisis ton modèle. S’il meurt, tu deviendras loup-garou.',options:opts(alive().filter(p=>p.id!==c.id)),confirm:'Choisir ce modèle'}))[0];},
@@ -1183,7 +1216,7 @@ document.addEventListener('click',async e=>{
  else if(a==='kick'){const u=b.dataset.u;if(u==='local'){S.hostPlays=false;}else NET.kick(u);S.order=S.order.filter(x=>x!==u);render();}
  else if(a==='hostplays'){const n=($('#hostname')?.value||'').trim();if(!n)return;S.hostPlays=true;S.hostName=n;S.roomPlayers.local={name:n};if(!S.order.includes('local'))S.order.push('local');render();}
  else if(a==='show'){S.deal.shown=true;render();}
- else if(a==='hide'){S.deal.shown=false;S.deal.i++;
+ else if(a==='hide'){fxDone='';S.deal.shown=false;S.deal.i++;
   if(S.deal.i>=S.players.length)startIntro();
   else{render();say(`${P(S.deal.i).name}, à toi.`);}}
  else if(a==='nightfall'){hush();nightfall();}
