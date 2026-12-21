@@ -683,7 +683,7 @@ ${S.netErr?`<p class="warn">${esc(S.netErr)}</p>`:''}
 <button class="mode" data-a="mode" data-v="centre"><b>Un appareil au centre</b><span>Le plus simple : chaque rôle appelé ouvre les yeux et vient toucher l’appareil posé au milieu de la table.</span></button>
 <button class="mode" data-a="mode" data-v="mj"><b>Un maître du jeu humain</b><span>Une personne ne joue pas : elle tient l’appareil et lit à voix haute les textes affichés. L’app lui dit quoi annoncer et retient les choix de chacun.</span></button>
 </div>
-${FBC?`<p></p><div class="row"><button class="gold grow" data-a="join">Rejoindre une partie avec un code</button></div>`:''}</div>`;
+${FBC?`<p></p>${(()=>{let l=null;try{l=JSON.parse(localStorage.getItem('lg-room')||'null');}catch(e){}return l&&Date.now()-l.t<6*3600e3?`<div class="row"><button class="main grow" data-a="back" data-v="${esc(l.code)}">Revenir dans ma partie (salle ${esc(l.code)}, ${esc(l.name)})</button></div>`:''})()}<div class="row"><button class="gold grow" data-a="join">Rejoindre une partie avec un code</button></div>`:''}</div>`;
  if(S.step==='lobby'){const k=S.order.length;return `<div class="card reveal">
 <h2>Salle ${esc(S.code)}</h2>
 <p>Chaque joueur scanne ce code avec son téléphone, ou ouvre l’app, touche « Rejoindre une partie avec un code » et tape <b>${esc(S.code)}</b>.</p>
@@ -818,9 +818,15 @@ const NET={db:null,uid:null,code:null,_init:null,
   const host=(await this.db.ref(`rooms/${code}/host`).get()).val();
   if(!host)throw new Error('Aucune partie avec ce code.');
   const pl=(await this.db.ref(`rooms/${code}/players`).get()).val()||{};
-  if(Object.entries(pl).some(([u,r])=>u!==this.uid&&nkey(r&&r.name)===nkey(name)))throw new Error(`« ${name} » est déjà pris dans cette partie. Ajoute une initiale, par exemple « ${name} B. ».`);
+  const taken=Object.entries(pl).some(([u,r])=>u!==this.uid&&nkey(r&&r.name)===nkey(name));
+  let rejoin=false;
+  if(taken){const ph=((await this.db.ref(`rooms/${code}/pub/phase`).get()).val())||'lobby';
+   /* a game is running: same name = a player coming back after closing the app */
+   if(!['lobby','setup','end'].includes(ph))rejoin=true;
+   else throw new Error(`« ${name} » est déjà pris dans cette partie. Ajoute une initiale, par exemple « ${name} B. ».`);}
   this.code=code;
-  await this.ref(`players/${this.uid}`).set({name,t:Date.now()});
+  await this.ref(`players/${this.uid}`).set({name,t:Date.now(),...(rejoin?{rejoin:true}:{})});
+  try{localStorage.setItem('lg-room',JSON.stringify({code,name,t:Date.now()}));}catch(e){}
   this.ref(`priv/${this.uid}`).on('value',s=>{PS.priv=s.val()||{};renderPlayer();});
   this.ref('pub').on('value',s=>{PS.pub=s.val()||{};renderPlayer();});
   this.ref(`players/${this.uid}`).on('value',s=>{if(PS.joined&&!s.exists()){PS.kicked=true;renderPlayer();}});
@@ -832,6 +838,15 @@ async function hostRoom(){
  S.order=S.order||[];S.roomPlayers=S.roomPlayers||{};
 }
 function onRoomPlayers(v){
+ if(S.phase!=='setup'&&S.players.length){
+  for(const[u,r]of Object.entries(v)){
+   if(!r||!r.rejoin||S.players.some(p=>p.uid===u))continue;
+   const p=S.players.find(x=>!x.local&&nkey(x.name)===nkey(r.name));if(!p)continue;
+   const old=p.uid;p.uid=u;S.order=S.order.map(x=>x===old?u:x);delete lastPriv[old];
+   if(WAIT[old]){const w=WAIT[old];delete WAIT[old];WAIT[u]=w;NET.setPrompt(u,{...w.pr,id:w.id});NET.setPrompt(old,null);}
+   NET.kick(old);delete v[old];syncNet();
+  }
+ }
  const local=S.roomPlayers&&S.roomPlayers.local;
  S.roomPlayers=Object.assign({},v,local&&S.hostPlays?{local}:{});
  const uids=Object.keys(v).sort((a,b)=>(v[a].t||0)-(v[b].t||0));
@@ -873,7 +888,8 @@ function renderPlayer(){
  $('#sub').textContent=PS.joined?(PS.pub.scen?PS.pub.scen+' · ':'')+(PS.pub.night?'Nuit '+PS.pub.night:'Salle '+PS.code):'Rejoindre une partie';
  setScene(['dawn','debate','vote','hunter','servante','end'].includes(PS.pub.phase));
  const m=$('#main');const info=PS.priv.info;const pr=PS.priv.prompt;
- if(PS.kicked){m.innerHTML=`<div class="card reveal"><h2>Retiré de la partie</h2><p>Le maître du jeu t’a retiré de la salle.</p></div>`;return;}
+ if(PS.kicked||PS.pub.phase==='end'){try{localStorage.removeItem('lg-room');}catch(e){}}
+ if(PS.kicked){m.innerHTML=`<div class="card reveal"><h2>Plus dans la salle</h2><p>Tu as rejoint la partie sur un autre téléphone, ou le maître du jeu t’a retiré de la salle.</p></div>`;return;}
  if(!PS.joined){m.innerHTML=`<div class="card"><h2>Rejoindre une partie</h2>
 <label for="jcode">Code de la salle</label><input id="jcode" value="${esc(PS.code)}" maxlength="4" autocomplete="off" style="text-transform:uppercase;font-size:28px;letter-spacing:6px;text-align:center">
 <p></p><label for="jname">Ton prénom</label><input id="jname" value="${esc(PS.name)}" maxlength="24" autocomplete="off">
@@ -940,7 +956,7 @@ function askScreen(pr,guard){const job=SQ.then(()=>new Promise(res=>{CUR={pr,st:
 /* tour mode: questions wait in each player's queue until the device reaches them */
 let TQ={};
 const WAIT={};let PID=0;
-function askRemote(p,pr){const id=(++PID)+'-'+Date.now();return new Promise(res=>{WAIT[p.uid]={id,res};NET.setPrompt(p.uid,{...pr,id});});}
+function askRemote(p,pr){const id=(++PID)+'-'+Date.now();return new Promise(res=>{WAIT[p.uid]={id,res,pr};NET.setPrompt(p.uid,{...pr,id});});}
 function onAnswer(uid,a){const w=WAIT[uid];if(!w||!a||a.id!==w.id)return;delete WAIT[uid];NET.setPrompt(uid,null);NET.clearAns(uid);w.res(a);}
 function cancelRemote(){for(const uid in WAIT){const w=WAIT[uid];delete WAIT[uid];NET.setPrompt(uid,null);w.res({v:null,cancel:true});}}
 const remote=p=>S.mode==='online'&&!p.local;
@@ -1314,6 +1330,7 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
  if(a==='mode'){S.mode=b.dataset.v;if(S.mode==='online'){try{await hostRoom();}catch(err){S.mode='';S.netErr=String(err&&err.message||err);render();return;}S.step='lobby';}else S.step=1;render();}
  else if(a==='join'){location.href=location.pathname+'?rejoindre=1';}
+ else if(a==='back'){location.href=location.pathname+'?salle='+encodeURIComponent(b.dataset.v);}
  else if(a==='nb'){S.nb=Math.min(18,Math.max(5,S.nb+ +b.dataset.v));render();}
  else if(a==='step'){const v=isNaN(+b.dataset.v)?b.dataset.v:+b.dataset.v;
   if(v===3&&S.step===2&&!checkNames())return;
@@ -1348,7 +1365,14 @@ document.addEventListener('touchmove',e=>{if(e.touches&&e.touches.length>1)e.pre
 /* ---------- boot ---------- */
 function start(data){
  setTimeout(()=>{const sp=$('#splash');if(sp){sp.classList.add('out');setTimeout(()=>sp.remove(),700);}},window.LG_FAST?0:1300);
- if(IS_PLAYER){mc.classList.add('hide');PS.name=localStorage.getItem('lg-name')||'';renderPlayer();return;}
+ if(IS_PLAYER){mc.classList.add('hide');PS.name=localStorage.getItem('lg-name')||'';
+  let last=null;try{last=JSON.parse(localStorage.getItem('lg-room')||'null');}catch(e){}
+  const fresh6h=last&&Date.now()-last.t<6*3600e3;
+  if(fresh6h&&!PS.code)PS.code=last.code;
+  if(fresh6h&&last.code===PS.code&&last.name){PS.name=last.name;PS.err='';
+   $('#main').innerHTML=`<div class="card reveal"><h2>Retour dans la partie</h2><p><span class="think"></span>Reconnexion à la salle <b>${esc(PS.code)}</b>…</p></div>`;
+   NET.join(PS.code,PS.name).then(()=>{PS.joined=true;renderPlayer();}).catch(e=>{PS.err=String(e.message||e);renderPlayer();});return;}
+  renderPlayer();return;}
  let rs=null;try{rs=JSON.parse(sessionStorage.getItem('lg-restart')||'null');sessionStorage.removeItem('lg-restart');}catch(e){}
  S=data&&data.phase?Object.assign(fresh(),data):rs?Object.assign(fresh(),rs,{step:0}):fresh();
  if(S.phase!=='setup'||S.mode==='online'){const k={names:S.players.length?S.players.map(p=>p.name):S.names,cfg:S.cfg,counts:S.counts,nb:S.nb,countsFor:S.countsFor};S=Object.assign(fresh(),k);if(S.counts)S.step=0;}
