@@ -179,7 +179,7 @@ body.ingame button.main::before,body.ingame button.main::after{content:"";displa
 body.ingame button.main:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #000}
 body.ingame button.main:disabled{opacity:.35}
 #rfx{position:fixed;inset:0;z-index:30;background:#0b0a09}
-#rfx img{position:fixed;object-fit:cover;object-position:center 40%;border-radius:14px;box-shadow:0 24px 48px -12px #000}
+#rfx img{position:fixed;object-fit:cover;object-position:center;border-radius:14px;box-shadow:0 24px 48px -12px #000}
 #rfx small{position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));text-align:center;color:#9C9488;font-size:13px;opacity:0;transition:opacity .4s}
 #rfx.hint small{opacity:1}
 .card.fx-wait{visibility:hidden}
@@ -629,7 +629,7 @@ const V={};
 let fxDone='';
 function revealFX(){
  const c=document.querySelector('.card[data-fx]');if(!c||c.dataset.fx===fxDone)return;fxDone=c.dataset.fx;
- const tgt=c.querySelector('img.art.big');if(!tgt)return;
+ const tgt=c.querySelector('img.art.big');if(!tgt)return;tgt.loading='eager';
  const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
  c.classList.add('fx-wait');
  const ov=document.createElement('div');ov.id='rfx';ov.innerHTML=`<img src="${tgt.getAttribute('src')}" alt=""><small>Touchez pour continuer</small>`;document.body.appendChild(ov);
@@ -649,7 +649,9 @@ function revealFX(){
   ov.animate([{background:'rgba(11,10,9,1)'},{background:'rgba(11,10,9,0)'}],{duration:650,fill:'forwards'});
   c.animate([{opacity:0,transform:'translateY(16px) scale(.97)'},{opacity:1,transform:'none'}],{duration:600,delay:120,easing:E,fill:'backwards'});
   [...c.children].filter(e=>e!==tgt).forEach((e,i)=>e.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:420,delay:520+i*100,easing:'ease-out',fill:'backwards'}));
-  im.animate([{...px(from),borderRadius:'14px'},{...px(to),borderRadius:'10px',boxShadow:'none'}],{duration:750,easing:E,fill:'forwards'}).finished.then(()=>{tgt.style.visibility='';ov.remove();});
+  const cs=getComputedStyle(tgt);
+  im.animate([{...px(from),borderRadius:'14px'},{...px(to),borderRadius:cs.borderRadius,boxShadow:cs.boxShadow}],{duration:750,easing:E,fill:'forwards'}).finished
+   .then(()=>tgt.decode?tgt.decode().catch(()=>{}):0).then(()=>{tgt.style.visibility='';requestAnimationFrame(()=>ov.remove());});
  }
 }
 new MutationObserver(revealFX).observe(document.documentElement,{childList:true,subtree:true});
