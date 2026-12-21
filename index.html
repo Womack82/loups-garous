@@ -84,6 +84,25 @@ p.big{font-size:17px;line-height:1.65}
 #mc .who{font-family:"Pirata One",serif;color:var(--seer);font-size:21px;white-space:nowrap;flex:1;overflow:hidden;text-overflow:ellipsis}
 #mc p{margin:0;flex-basis:100%;order:3;max-height:4.6em;overflow:auto;font-size:13px;color:var(--on-cont);line-height:1.45}
 #mc button{min-height:32px;padding:6px 10px;font-size:13px;border-radius:10px}
+#mc #mcrep{width:40px;height:40px;min-height:0;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--muted);color:var(--on)}
+#mc #mcrep:disabled{opacity:.35}
+#gear{position:absolute;top:10px;right:10px;z-index:3;width:42px;height:42px;min-height:0;padding:0;border-radius:50%;background:rgba(22,20,19,.55);border:1px solid rgba(250,245,235,.28);color:var(--on);display:none;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+body.ingame.host #gear{display:inline-flex}
+body.ingame.host #scene .title{padding:0 60px}
+#gear:focus-visible,#cfgsheet button:focus-visible{outline:3px solid var(--seer);outline-offset:2px}
+#cfgsheet{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
+#cfgsheet[hidden],#cfgsheet [hidden]{display:none}
+#cfgsheet .sh{background:#FAF5EB;color:#1C1917;width:min(560px,100%);border-radius:18px 18px 0 0;padding:22px 18px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -12px 30px rgba(0,0,0,.4);display:flex;flex-direction:column}
+#cfgsheet h2{font-family:"Pirata One",serif;font-weight:400;font-size:30px;margin:0 0 12px;color:#1C1917}
+#cfgsheet p{margin:0 0 16px;color:#3D3935}
+#cfgsheet .srow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #E3D9C8}
+#cfgsheet .srow span{font-weight:500}
+#cfgsheet button{min-height:44px;border-radius:12px;background:#ECE3D3;color:#1C1917;border:1px solid #D6CCBA}
+#cfgsheet #mcmus[aria-pressed=true]{background:var(--seer);border-color:var(--seer)}
+#cfgsheet #cfgmain>button,#cfgsheet #cfgend>button{display:block;width:100%;margin-top:10px}
+#cfgsheet #endask{margin-top:18px}
+#cfgsheet .danger{background:transparent;border:1.5px solid #B83818;color:#B83818}
+#cfgsheet .danger.solid{background:#B83818;color:#fff}
 #mc button.gold{background:var(--seer);color:var(--ink)}
 #mc.hide{display:none}
 .wave{display:none;gap:3px;align-items:flex-end;height:14px;margin-left:8px}.speaking .wave{display:inline-flex}
@@ -176,6 +195,7 @@ body.ingame button.main:disabled{opacity:.35}
 <body class="night">
 <div id="splash" aria-hidden="true"><h1>Loups-garous</h1><div><div class="bar"><i></i></div><small>Chargement du village…</small></div></div>
 <header id="scene"><img id="bgn" src="img/nuit.jpg" alt=""><img id="bgd" src="img/jour.jpg" alt=""><div class="fade"></div>
+<button id="gear" aria-label="Réglages" title="Réglages" aria-haspopup="dialog"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 <div class="title"><h1 id="ttl">Loups-garous</h1><small id="sub">Un maître du jeu qui raconte la partie à voix haute</small></div>
 </header>
 
@@ -184,9 +204,16 @@ body.ingame button.main:disabled{opacity:.35}
 <div id="mc" class="hide" aria-live="polite"><div class="in">
 <div class="who">Le maître du jeu<span class="wave"><i></i><i></i><i></i></span></div>
 <p id="mctext"></p>
-<button id="mcstop" title="Couper la voix">Passer</button>
-<button id="mcrep" title="Réécouter">Réécouter</button>
-<button id="mcmus" title="Musique d’ambiance">Musique</button>
+<button id="mcrep" aria-label="Réécouter" title="Réécouter"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg></button>
+</div></div>
+<div id="cfgsheet" hidden><div class="sh" role="dialog" aria-modal="true" aria-labelledby="cfgttl">
+<div id="cfgmain"><h2 id="cfgttl">Réglages</h2>
+<div class="srow novoice"><span>La voix du maître du jeu</span><button id="mcstop">Couper la voix</button></div>
+<div class="srow"><span>Musique d’ambiance</span><button id="mcmus" aria-pressed="true">Activée</button></div>
+<button id="endask" class="danger">Terminer la partie</button>
+<button id="cfgclose">Fermer</button></div>
+<div id="cfgend" hidden><h2>Terminer la partie ?</h2><p>La partie en cours s’arrête et vous revenez au choix du mode de jeu. Les prénoms et les réglages sont gardés.</p>
+<button id="endno">Continuer la partie</button><button id="endyes" class="danger solid">Oui, terminer</button></div>
 </div></div>
 
 <script src="firebase-config.js?v=3"></script>
@@ -243,7 +270,8 @@ const fresh=(names)=>({phase:'setup',names:names||[],step:0,nb:8,countsFor:0,alt
 /* ---------- audio ---------- */
 let tts=null,sample=null;
 const mc=$('#mc');
-function cap(t){S.lastText=t;$('#mctext').textContent=t;mc.classList.remove('hide');}
+let sayAt=0,tapAt=0,pgKey='',pgPr=null;
+function cap(t){S.lastText=t;sayAt=Date.now();$('#mctext').textContent=t;$('#mcrep').disabled=!t;mc.classList.remove('hide');}
 function speakState(on){mc.classList.toggle('speaking',on);duck(on);}
 /* voices: '' = automatic, 'g:<name>' = Google voice (needs GOOGLE_TTS_KEY), 'c:<name>' = Claude voice (claude.ai only), 'b:<voiceURI>' = browser voice */
 let frVoices=[];
@@ -305,7 +333,7 @@ async function speakGoogle(text,voice){
  }finally{if(tok===sayTok)speakState(false);}
 }
 async function say(text){
- cap(text);
+ cap(text);hush();
  if(!S.cfg.audio||S.mode==='mj')return;
  const v=S.cfg.voice||'';
  if(gOn()&&(v.startsWith('g:')||!v)){try{return await speakGoogle(text,v.slice(2)||GDEF);}catch(e){gFails++;S.gErr=String(e&&e.message||e);console.warn(e);}}
@@ -318,6 +346,14 @@ async function say(text){
  }
  if('speechSynthesis' in window)return speakBrowser(text);
 }
+/* a tap that moves to another page cuts the voice off; the new page then speaks its own text */
+document.addEventListener('click',()=>{tapAt=Date.now();},{capture:true});
+function pageChanged(){const k=[S.phase,S.step,S.elimI,S.deal&&S.deal.i,S.deal&&S.deal.shown,S.night,S.secondVote].join('|'),pr=CUR&&CUR.pr;
+ const ch=k!==pgKey||pr!==pgPr;pgKey=k;pgPr=pr;
+ if(!ch||IS_PLAYER)return;
+ if(Date.now()-tapAt<800&&sayAt<tapAt){hush();
+  /* « Réécouter » only replays the text of the page on screen */
+  S.lastText='';$('#mctext').textContent='';$('#mcrep').disabled=true;}}
 function hush(){sayTok++;try{gSrc&&gSrc.stop();}catch(e){}gSrc=null;try{tts&&tts.stop();}catch(e){}try{speechSynthesis.cancel();}catch(e){}speakState(false);}
 $('#mcstop').onclick=hush;
 $('#mcrep').onclick=()=>S.lastText&&say(S.lastText);
@@ -369,7 +405,21 @@ function ambStop(fade=2){
  try{M.gain.cancelScheduledValues(C.currentTime);M.gain.setValueAtTime(M.gain.value,C.currentTime);M.gain.linearRampToValueAtTime(0,C.currentTime+fade);}catch(e){}
  setTimeout(()=>ns.forEach(n=>{try{n.stop&&n.stop();}catch(e){}try{n.disconnect();}catch(e){}}),fade*1000+200);
 }
-$('#mcmus').onclick=()=>{S.cfg.music=!S.cfg.music;if(S.cfg.music){if(S.phase==='night')ambStart();}else ambStop(.8);$('#mcmus').classList.toggle('gold',S.cfg.music);};
+function musBtn(){const b=$('#mcmus');b.setAttribute('aria-pressed',!!S.cfg.music);b.textContent=S.cfg.music?'Activée':'Coupée';}
+$('#mcmus').onclick=()=>{S.cfg.music=!S.cfg.music;if(S.cfg.music){if(S.phase==='night')ambStart();}else ambStop(.8);musBtn();};
+/* settings sheet (wheel at the top right, host device during a game) */
+function cfgOpen(){musBtn();$('#cfgmain').hidden=false;$('#cfgend').hidden=true;$('#cfgsheet').hidden=false;$('#mcstop').focus();if(S.mode==='mj')$('#mcmus').focus();}
+function cfgClose(){$('#cfgsheet').hidden=true;$('#gear').focus();}
+$('#gear').onclick=cfgOpen;$('#cfgclose').onclick=cfgClose;
+$('#cfgsheet').addEventListener('click',e=>{if(e.target.id==='cfgsheet')cfgClose();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#cfgsheet').hidden)cfgClose();});
+$('#endask').onclick=()=>{$('#cfgmain').hidden=true;$('#cfgend').hidden=false;$('#endno').focus();};
+$('#endno').onclick=()=>{$('#cfgend').hidden=true;$('#cfgmain').hidden=false;$('#endask').focus();};
+$('#endyes').onclick=()=>{hush();ambStop(.3);
+ const k={names:S.players.length?S.players.map(p=>p.name):S.names,cfg:S.cfg,counts:S.counts,nb:S.nb,countsFor:S.countsFor};
+ try{sessionStorage.setItem('lg-restart',JSON.stringify(k));}catch(e){}
+ if(S.mode==='online'&&NET.db){try{NET.setPub({phase:'end',winner:'Partie terminée',text:'Le maître du jeu a mis fin à la partie.',final:[]});}catch(e){}}
+ setTimeout(()=>location.reload(),S.mode==='online'?400:0);};
 
 /* ---------- AI narration ---------- */
 function context(){return S.story.slice(-8).join('\n');}
@@ -599,6 +649,7 @@ function revealFX(){
 }
 new MutationObserver(revealFX).observe(document.documentElement,{childList:true,subtree:true});
 function render(){
+ pageChanged();
  document.body.classList.toggle('ingame',S.phase!=='setup');
  document.body.classList.toggle('mj',S.mode==='mj');
  document.body.classList.toggle('isnight',S.phase==='night');
@@ -627,7 +678,7 @@ ${S.netErr?`<p class="warn">${esc(S.netErr)}</p>`:''}
 <button class="mode" data-a="mode" data-v="centre"><b>Un appareil au centre</b><span>Le plus simple : chaque rôle appelé ouvre les yeux et vient toucher l’appareil posé au milieu de la table.</span></button>
 <button class="mode" data-a="mode" data-v="mj"><b>Un maître du jeu humain</b><span>Une personne ne joue pas : elle tient l’appareil et lit à voix haute les textes affichés. L’app lui dit quoi annoncer et retient les choix de chacun.</span></button>
 </div>
-${FBC?`<p></p><div class="row"><button class="grow" data-a="join">Rejoindre une partie avec un code</button></div>`:''}</div>`;
+${FBC?`<p></p><div class="row"><button class="gold grow" data-a="join">Rejoindre une partie avec un code</button></div>`:''}</div>`;
  if(S.step==='lobby'){const k=S.order.length;return `<div class="card reveal">
 <h2>Salle ${esc(S.code)}</h2>
 <p>Chaque joueur scanne ce code avec son téléphone, ou ouvre l’app, touche « Rejoindre une partie avec un code » et tape <b>${esc(S.code)}</b>.</p>
@@ -998,7 +1049,7 @@ const NH=()=>S.mode==='centre'||S.mode==='mj'?`Nuit ${S.night} · les autres gar
 const STEP={
  async voleur(){const v=who('voleur');const both=S.reserve.every(k=>WOLFROLES.includes(k));
   const r=await ask1(v.id,{kind:'choice',head:NH(),title:'Le voleur',text:`Les deux cartes cachées au centre : ${S.reserve.map(k=>ROLES[k].n).join(' et ')}.`,note:both?'Deux loups : tu dois en prendre un.':'',buttons:[...S.reserve.map((k,i)=>({v:i,label:'Prendre : '+ROLES[k].n})),...(both?[]:[{v:-1,label:'Garder ma carte'}])]});
-  if(r>=0){const nr=S.reserve[r];S.reserve[r]='voleur';v.role=nr;await ask1(v.id,{kind:'info',head:'Ta nouvelle carte',card:nr,fx:'vol'+Date.now(),text:matesText(v)});}},
+  if(r>=0){const nr=S.reserve[r];S.reserve[r]='voleur';v.role=nr;if(S.mode!=='online')say('Voici ta nouvelle carte. Retiens-la bien.');await ask1(v.id,{kind:'info',head:'Ta nouvelle carte',card:nr,fx:'vol'+Date.now(),text:matesText(v)});}},
  async cupidon(){const c=who('cupidon');S.lovers=await ask1(c.id,{kind:'pick',head:NH(),title:'Cupidon',text:'Choisis les deux amoureux.',options:opts(alive()),n:2,confirm:'Unir ces deux cœurs'});},
  async amoureux(){await ask(S.lovers,{kind:'info',head:NH(),title:'Les amoureux',text:`${P(S.lovers[0]).name} et ${P(S.lovers[1]).name} sont liés pour la vie. Votre but : survivre ensemble, quitte à trahir votre camp.`,confirm:'Nous nous sommes reconnus'});},
  async enfant(){const c=who('enfant');S.mentor=(await ask1(c.id,{kind:'pick',head:NH(),title:'L’enfant sauvage',text:'Choisis ton modèle. S’il meurt, tu deviendras loup-garou.',options:opts(alive().filter(p=>p.id!==c.id)),confirm:'Choisir ce modèle'}))[0];},
@@ -1037,7 +1088,7 @@ const STEP={
  async sorciere(){const w=who('sorciere');const v=S.act.wolf;const vt=v!=null?P(v).name:null;
   const intro=vt?`Les loups ont attaqué ${vt}.`:'Personne n’a été attaqué par la meute cette nuit.';
   if(S.potions.life&&v!=null){if(await ask1(w.id,{kind:'choice',head:NH(),title:'La sorcière',text:intro+' Utiliser ta potion de vie ?',buttons:[{v:false,label:'Non'},{v:true,label:'Oui, le sauver'}]})){S.act.heal=true;S.potions.life=false;}}
-  if(S.potions.death){const r=await ask1(w.id,{kind:'pick',head:NH(),title:'La sorcière',text:(S.potions.life&&v!=null||!vt?'':intro+' ')+'Potion de mort : veux-tu empoisonner quelqu’un ?',options:opts(alive().filter(p=>p.id!==w.id)),none:'Personne',confirm:'Empoisonner'});if(r&&r.length){S.act.poison=r[0];S.potions.death=false;}}
+  if(S.potions.death){if(S.potions.life&&v!=null||S.act.heal)say('Et ta potion de mort : veux-tu empoisonner quelqu’un ?');const r=await ask1(w.id,{kind:'pick',head:NH(),title:'La sorcière',text:(S.potions.life&&v!=null||!vt?'':intro+' ')+'Potion de mort : veux-tu empoisonner quelqu’un ?',options:opts(alive().filter(p=>p.id!==w.id)),none:'Personne',confirm:'Empoisonner'});if(r&&r.length){S.act.poison=r[0];S.potions.death=false;}}
   else if(!(S.potions.life&&v!=null))await ask1(w.id,{kind:'info',head:NH(),title:'La sorcière',text:intro+' Tu n’as plus de potion à utiliser.'});},
  async flute(){const f=who('flute');const t=alive().filter(p=>p.id!==f.id&&!S.charmed.includes(p.id));if(!t.length)return;
   S.charmed.push(...await ask1(f.id,{kind:'pick',head:NH(),title:'Le joueur de flûte',text:`Envoûte ${Math.min(2,t.length)} joueur${t.length>1?'s':''}.`,options:opts(t),n:Math.min(2,t.length),confirm:'Envoûter'}));},
@@ -1159,10 +1210,11 @@ V.elim=()=>{const id=S.elimQ[S.elimI],p=P(id);const hid=p.hidden;const camp=hid?
 <div class="eface efront">${hid?'<img src="img/dos.jpg" alt="">':`<img class="eport" src="${IMG(p.role)||'img/dos.jpg'}" alt="${esc(ROLES[p.role].n)}">`}<div class="estamp">Éliminé</div></div></div></button>
 <div class="ecopy">${hid?'<p class="was">Son rôle reste secret.</p>':`<p class="was">Son véritable rôle était</p><p class="rn">${esc(rname(p))}</p><p class="fl">${esc(ELIM_FLAV[camp]||ELIM_FLAV.village)}</p>`}</div>
 <div class="acts"><button class="main big" data-a="elimnext">Continuer</button><button class="re" data-a="elimreplay">Rejouer l’animation</button></div></div>`;};
-function startElim(){if(!S.dawnDead||!S.dawnDead.length)return afterDeaths();S.elimQ=[...S.dawnDead];S.elimI=0;elimKey='';S.phase='elim';render();scrollTo(0,0);}
+function startElim(){if(!S.dawnDead||!S.dawnDead.length)return afterDeaths();S.elimQ=[...S.dawnDead];S.elimI=0;elimKey='';S.phase='elim';render();scrollTo(0,0);sayElim();}
+function sayElim(){const p=P(S.elimQ[S.elimI]);say(p.hidden?`${p.name} quitte ${S.village}. Son rôle reste secret.`:`${p.name} quitte ${S.village}. Son véritable rôle était : ${rname(p)}.`);}
 /* ---------- day ---------- */
 let tick=null;
-function startDebate(){S.phase='debate';S.left=S.cfg.debate;S.running=false;render();}
+function startDebate(){S.phase='debate';S.left=S.cfg.debate;S.running=false;render();const m=Math.round(S.cfg.debate/60);say(`Place au débat. Vous avez ${m>1?m+' minutes':'une minute'} pour démasquer les loups-garous. Lancez le chrono quand vous êtes prêts.`);}
 const aliveChips=()=>alive().map(p=>`<span class="chip"${p.revealed?' style="grid-column:1/-1"':''}>${esc(p.name)}${p.revealed?' · idiot, ne vote plus':''}</span>`).join(' ');
 V.debate=()=>`<div class="card c-day"><h2>Le débat</h2><p>Accusez, défendez-vous, mentez avec talent. Qui sont les loups ?</p>
 <div class="timer" id="tm">${fmt(S.left)}</div>
@@ -1269,13 +1321,13 @@ document.addEventListener('click',async e=>{
  else if(a==='mv'){const i=+b.dataset.i,d=+b.dataset.d,j=i+d;if(j>=0&&j<S.order.length){[S.order[i],S.order[j]]=[S.order[j],S.order[i]];render();}}
  else if(a==='kick'){const u=b.dataset.u;if(u==='local'){S.hostPlays=false;}else NET.kick(u);S.order=S.order.filter(x=>x!==u);render();}
  else if(a==='hostplays'){const n=($('#hostname')?.value||'').trim();if(!n)return;S.hostPlays=true;S.hostName=n;S.roomPlayers.local={name:n};if(!S.order.includes('local'))S.order.push('local');render();}
- else if(a==='show'){S.deal.shown=true;render();}
+ else if(a==='show'){S.deal.shown=true;render();say('Retiens bien ta carte, puis cache-la.');}
  else if(a==='hide'){fxDone='';S.deal.shown=false;S.deal.i++;
   if(S.deal.i>=S.players.length)startIntro();
   else{render();say(`${P(S.deal.i).name}, à toi.`);}}
  else if(a==='nightfall'){hush();nightfall();}
  else if(a==='afterdeath'){hush();startElim();}
- else if(a==='elimnext'){if(S.elimI<S.elimQ.length-1){S.elimI++;render();scrollTo(0,0);}else afterDeaths();}
+ else if(a==='elimnext'){if(S.elimI<S.elimQ.length-1){S.elimI++;render();scrollTo(0,0);sayElim();}else afterDeaths();}
  else if(a==='elimreplay'){elimKey='';render();}
  else if(a==='timer')toggleTimer();
  else if(a==='mjroles'){S.showRoles=!S.showRoles;render();}
@@ -1291,12 +1343,13 @@ document.addEventListener('click',async e=>{
 function start(data){
  setTimeout(()=>{const sp=$('#splash');if(sp){sp.classList.add('out');setTimeout(()=>sp.remove(),700);}},window.LG_FAST?0:1300);
  if(IS_PLAYER){mc.classList.add('hide');PS.name=localStorage.getItem('lg-name')||'';renderPlayer();return;}
- S=data&&data.phase?Object.assign(fresh(),data):fresh();
+ let rs=null;try{rs=JSON.parse(sessionStorage.getItem('lg-restart')||'null');sessionStorage.removeItem('lg-restart');}catch(e){}
+ S=data&&data.phase?Object.assign(fresh(),data):rs?Object.assign(fresh(),rs,{step:0}):fresh();
  if(S.phase!=='setup'||S.mode==='online'){const k={names:S.players.length?S.players.map(p=>p.name):S.names,cfg:S.cfg,counts:S.counts,nb:S.nb,countsFor:S.countsFor};S=Object.assign(fresh(),k);if(S.counts)S.step=0;}
  S.cfg={...fresh().cfg,...S.cfg};
  if(S.phase==='debate')S.running=false;
  if(S.lastText&&S.phase!=='setup')cap(S.lastText);
- $('#mcmus').classList.toggle('gold',S.cfg.music);
+ musBtn();document.body.classList.add('host');
  render();
  window.claude?.hot?.snapshot?.(()=>S);
  if(window.claude?.use){
