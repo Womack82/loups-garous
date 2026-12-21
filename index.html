@@ -110,6 +110,10 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;p
 td:last-child{text-align:right}td.loups{color:var(--primary);font-weight:700}td.alive{color:var(--village);font-weight:700}
 .think{display:inline-block;width:18px;height:18px;border:3px solid var(--outline);border-top-color:var(--primary);border-radius:50%;animation:sp 1s linear infinite;vertical-align:middle;margin-right:8px}
 @keyframes sp{to{transform:rotate(1turn)}}
+body.mj.isnight #mc,body.mj .novoice,body.mj #mcstop,body.mj #mcrep{display:none!important}
+.read{background:var(--ink);color:var(--paper);border-radius:12px;padding:14px 16px;margin:0 0 16px;text-align:left}
+.read span{display:block;font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:var(--seer);font-weight:700}
+.read p{margin:6px 0 0;font-size:19px;line-height:1.5}
 #splash{position:fixed;inset:0;z-index:20;background:var(--surface) url(img/accueil.jpg) center/cover;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:48px 24px 56px;text-align:center;transition:opacity .6s}
 #splash::before{content:"";position:absolute;inset:0;background:linear-gradient(rgba(22,20,19,.55),rgba(22,20,19,0) 40%,rgba(22,20,19,0) 70%,rgba(22,20,19,.7))}
 #splash>*{position:relative}
@@ -184,7 +188,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
 
 let S;
-const fresh=(names)=>({phase:'setup',names:names||[],step:0,nb:8,countsFor:0,alt:false,edit:false,mode:'',order:[],roomPlayers:{},hostPlays:false,hostName:'',code:'',susp:{},ready:{},votes:{},voteN:0,manualVote:true,nightLabel:'',netErr:'',
+const fresh=(names)=>({phase:'setup',names:names||[],step:0,nb:8,countsFor:0,alt:false,edit:false,mode:'',order:[],roomPlayers:{},hostPlays:false,hostName:'',code:'',susp:{},ready:{},votes:{},voteN:0,manualVote:true,nightLabel:'',netErr:'',pend:'',showRoles:false,
  cfg:{style:'classique',voice:'',audio:true,debate:180,ai:true,music:true,vol:.6,rate:1,pitch:1,scen:'',lastScen:''},counts:null,players:[],village:'',story:[],night:0,
  lovers:[],potions:{life:true,death:true},lastProt:null,deal:{i:0,shown:false},q:[],qi:0,act:{},hunters:[],lastText:'',winner:null,
  scen:'malediction',reserve:[],charmed:[],news:[],mentor:null,crow:null,rust:null,rustNight:0,wolfDied:false,infectUsed:false,judgeUsed:false,secondVote:false,powersLost:false,foxLost:false,angelWin:null,next:'debate',dawnNotes:[]});
@@ -255,7 +259,7 @@ async function speakGoogle(text,voice){
 }
 async function say(text){
  cap(text);
- if(!S.cfg.audio)return;
+ if(!S.cfg.audio||S.mode==='mj')return;
  const v=S.cfg.voice||'';
  if(gOn()&&(v.startsWith('g:')||!v)){try{return await speakGoogle(text,v.slice(2)||GDEF);}catch(e){gFails++;S.gErr=String(e&&e.message||e);console.warn(e);}}
  const useClaude=tts&&(v.startsWith('c:')||(!v&&!frVoices.length));
@@ -521,11 +525,15 @@ function setScene(day){document.body.classList.toggle('day',day);document.body.c
 const V={};
 function render(){
  document.body.classList.toggle('ingame',S.phase!=='setup');
+ document.body.classList.toggle('mj',S.mode==='mj');
+ document.body.classList.toggle('isnight',S.phase==='night');
+ $('#mc .who').firstChild.textContent=S.mode==='mj'?'À lire à voix haute':'Le maître du jeu';
  $('#ttl').textContent=S.phase==='setup'?'Loups-garous':S.village;
  $('#sub').textContent=S.phase==='setup'?'Un maître du jeu qui raconte la partie à voix haute':sc().t+' · '+(S.night?`Nuit ${S.night}`:'Avant la première nuit')+` · ${alive().length} en vie`;
  setScene(['dawn','debate','vote','hunter','servante','end'].includes(S.phase));
  $('#main').innerHTML=CUR&&!CUR.hidden?curHTML(CUR):V[S.phase]();
  if(S.phase==='setup'&&!CUR)bindSetup();
+ if(S.mode==='mj'&&!['setup','deal'].includes(S.phase))$('#main').insertAdjacentHTML('beforeend',`<div class="card"><button data-a="mjroles">${S.showRoles?'Cacher les rôles':'Voir les rôles de tous (maître du jeu)'}</button>${S.showRoles?`<table style="margin-top:10px"><tbody>${S.players.map(p=>`<tr><td>${esc(p.name)}${S.lovers.includes(p.id)?' ♥':''}${S.charmed.includes(p.id)?' (charmé)':''}</td><td class="${isWolf(p)?'loups':''}">${esc(rname(p))}${p.infected?' (infecté)':''}</td><td class="${p.alive?'alive':'mute'}">${p.alive?'En vie':'Mort'}</td></tr>`).join('')}</tbody></table>`:''}</div>`);
  if(S.step==='lobby'&&S.phase==='setup')drawQR();
  syncNet();
 }
@@ -536,12 +544,13 @@ V.setup=()=>{
  const n=S.nb;
  if(S.step===0)return `<div class="card reveal">
 <h2>Comment voulez-vous jouer ?</h2>
-<p class="mute">L’IA est le maître du jeu : tout le monde autour de la table joue.</p>
+<p class="mute">Dans les trois premiers modes, l’app est le maître du jeu et tout le monde joue. Dans le dernier, une personne mène la partie en lisant l’écran.</p>
 ${S.netErr?`<p class="warn">${esc(S.netErr)}</p>`:''}
 <div class="modes">
 <button class="mode" data-a="mode" data-v="online"${FBC?'':' disabled'}><b>Chacun son téléphone</b><span>Le plus discret : chaque joueur répond en silence sur son propre téléphone. Cet appareil raconte la partie, et vous pouvez aussi jouer dessus.</span>${FBC?'<em>Recommandé</em>':'<em>Indisponible ici : il faut la version hébergée de l’app.</em>'}</button>
 <button class="mode" data-a="mode" data-v="tour"><b>L’appareil fait le tour</b><span>Un seul appareil, passé de main en main chaque nuit. Tout le monde reçoit une question, pour que personne ne se trahisse.</span></button>
 <button class="mode" data-a="mode" data-v="centre"><b>Un appareil au centre</b><span>Le plus simple : chaque rôle appelé ouvre les yeux et vient toucher l’appareil posé au milieu de la table.</span></button>
+<button class="mode" data-a="mode" data-v="mj"><b>Un maître du jeu humain</b><span>Une personne ne joue pas : elle tient l’appareil et lit à voix haute les textes affichés. L’app lui dit quoi annoncer et retient les choix de chacun.</span></button>
 </div>
 ${FBC?`<p></p><div class="row"><button class="grow" data-a="join">Rejoindre une partie avec un code</button></div>`:''}</div>`;
  if(S.step==='lobby'){const k=S.order.length;return `<div class="card reveal">
@@ -560,7 +569,7 @@ ${S.hostPlays?'':`<div class="row" style="margin-top:14px"><input id="hostname" 
 <div class="row"><button data-a="step" data-v="0">Changer de mode</button><button class="main big grow" data-a="step" data-v="3"${k>=5&&k<=18?'':' disabled'}>Suivant : les cartes</button></div>`;}
  if(S.step===1)return `<div class="card reveal">
 <h2>Combien de joueurs ?</h2>
-<p class="mute">L’IA mène la partie : tout le monde joue. De 5 à 18 joueurs, ${S.mode==='tour'?'avec un seul appareil qui fera le tour de la table':'avec un seul appareil posé au centre de la table'}.</p>
+<p class="mute">${S.mode==='mj'?'Le maître du jeu tient l’appareil et ne joue pas : ne comptez que les joueurs. De 5 à 18 joueurs.':`L’IA mène la partie : tout le monde joue. De 5 à 18 joueurs, ${S.mode==='tour'?'avec un seul appareil qui fera le tour de la table':'avec un seul appareil posé au centre de la table'}.`}</p>
 <div class="row nbrow" style="justify-content:center;gap:22px;margin:18px 0">
 <button class="nbb" data-a="nb" data-v="-1" aria-label="Un joueur de moins"${n<=5?' disabled':''}>−</button>
 <div class="timer" aria-live="polite">${n}</div>
@@ -593,22 +602,22 @@ ${S.edit?groups.map(g=>`<h3 class="grp">${g}</h3><div class="roles">${ORDER.filt
 <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">
 <div><label for="scen">Scénario</label><select id="scen"><option value="">Au hasard (change à chaque partie)</option>${SCENKEYS.map(k=>`<option value="${k}"${S.cfg.scen===k?' selected':''}>${SCEN[k].t}</option>`).join('')}</select></div>
 
-<div><label for="voice">Voix du maître du jeu</label><select id="voice"><option value="">Automatique (meilleure voix disponible)</option>
+<div class="novoice"><label for="voice">Voix du maître du jeu</label><select id="voice"><option value="">Automatique (meilleure voix disponible)</option>
 ${GKEY?`<optgroup label="Voix Google, très naturelles">${GVOICES.map(([k,l])=>`<option value="g:${k}"${S.cfg.voice==='g:'+k?' selected':''}>${l}</option>`).join('')}</optgroup>`:''}
 ${frVoices.length?`<optgroup label="Voix de cet appareil">${frVoices.map(v=>`<option value="b:${esc(v.voiceURI)}"${S.cfg.voice==='b:'+v.voiceURI?' selected':''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}</optgroup>`:''}
 ${tts?`<optgroup label="Voix Claude (dans claude.ai seulement)">${[['default','Voix par défaut'],['buttery','Chaude'],['airy','Aérienne'],['glassy','Cristalline'],['rounded','Ronde']].map(([k,l])=>`<option value="c:${k}"${S.cfg.voice==='c:'+k?' selected':''}>${l}</option>`).join('')}</optgroup>`:''}
 </select></div>
 <div><label for="debate">Temps de débat</label><select id="debate">${[60,120,180,240,300,420].map(s=>`<option value="${s}"${S.cfg.debate===s?' selected':''}>${s/60} min</option>`).join('')}</select></div>
 </div>
-<div class="row" style="margin-top:12px"><label class="row" style="margin:0;gap:8px"><input type="checkbox" id="audio" style="width:22px;height:22px"${S.cfg.audio?' checked':''}> Narration à voix haute</label>
-<label class="row" style="margin:0;gap:8px"><input type="checkbox" id="ai" style="width:22px;height:22px"${S.cfg.ai?' checked':''}> Récits inventés par l’IA</label>
+<div class="row" style="margin-top:12px"><label class="row novoice" style="margin:0;gap:8px"><input type="checkbox" id="audio" style="width:22px;height:22px"${S.cfg.audio?' checked':''}> Narration à voix haute</label>
+<label class="row novoice" style="margin:0;gap:8px"><input type="checkbox" id="ai" style="width:22px;height:22px"${S.cfg.ai?' checked':''}> Récits inventés par l’IA</label>
 <label class="row" style="margin:0;gap:8px"><input type="checkbox" id="music" style="width:22px;height:22px"${S.cfg.music?' checked':''}> Musique la nuit</label>
-<button id="test">Écouter cette voix</button><button id="testm">Écouter la musique</button></div>
-<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr));margin-top:12px">
+<button id="test" class="novoice">Écouter cette voix</button><button id="testm">Écouter la musique</button></div>
+<div class="grid novoice" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr));margin-top:12px">
 <div><label for="rate">Vitesse de la voix : <output id="rateo">${S.cfg.rate.toFixed(2)}</output></label><input type="range" id="rate" min="0.6" max="1.5" step="0.05" value="${S.cfg.rate}" style="padding:0;accent-color:var(--gold)"></div>
 <div><label for="pitch">Grave ou aigu : <output id="pitcho">${S.cfg.pitch.toFixed(2)}</output></label><input type="range" id="pitch" min="0.5" max="1.5" step="0.05" value="${S.cfg.pitch}" style="padding:0;accent-color:var(--gold)"></div>
 </div>
-<p class="mute" style="margin:6px 0 0">${frVoices.length?`${frVoices.length} voix française${frVoices.length>1?'s':''} sur cet appareil. Le réglage grave ou aigu ne s’applique qu’aux voix de l’appareil.`:'Aucune voix française trouvée sur cet appareil pour l’instant. Sur ordinateur, Chrome et Edge en proposent ; sur Mac et iPhone, vous pouvez en télécharger dans les réglages d’accessibilité (Contenu énoncé).'}</p>
+<p class="mute novoice" style="margin:6px 0 0">${frVoices.length?`${frVoices.length} voix française${frVoices.length>1?'s':''} sur cet appareil. Le réglage grave ou aigu ne s’applique qu’aux voix de l’appareil.`:'Aucune voix française trouvée sur cet appareil pour l’instant. Sur ordinateur, Chrome et Edge en proposent ; sur Mac et iPhone, vous pouvez en télécharger dans les réglages d’accessibilité (Contenu énoncé).'}</p>
 <div style="margin-top:12px;max-width:320px"><label for="vol">Volume de la musique</label><input type="range" id="vol" min="0" max="1" step="0.05" value="${S.cfg.vol}" style="padding:0;accent-color:var(--gold)"></div>
 <p class="mute" id="caps" style="margin-top:10px"></p>
 </div>
@@ -771,6 +780,8 @@ let CUR=null; /* prompt shown on this screen: {pr,st,guard,done} */
 function promptHTML(pr,st){
  const card=pr.card&&ROLES[pr.card]?`${art(pr.card,'big')}<h2>${ROLES[pr.card].n}</h2><p>${esc(ROLES[pr.card].d)}</p>`:'';
  const rk=TITLE_ROLE[pr.title];
+ const read=pr.read?`<div class="read"><span>À lire à voix haute</span><p>${esc(pr.read)}</p></div>`:'';
+ const hint=S.mode==='mj'&&!IS_PLAYER&&S.phase==='night'&&!pr.read?(pr.kind==='pick'?'<p class="mute" style="font-size:13px">Touchez le choix que le joueur vous désigne en silence.</p>':pr.kind==='choice'?'<p class="mute" style="font-size:13px">Montrez les choix au joueur et touchez celui qu’il désigne.</p>':'<p class="mute" style="font-size:13px">Montrez discrètement cet écran au joueur.</p>'):'';
  let body='';
  if(pr.kind==='pick'){const n=pr.n||1;
   body=`<div class="grid">${pr.options.map(o=>`<button class="pick${st.sel.includes(o.v)?' sel':''}" data-pp="${o.v}">${esc(o.label)}</button>`).join('')}</div>`
@@ -780,7 +791,7 @@ function promptHTML(pr,st){
  else body=`<button class="gold big" data-pc>${esc(pr.confirm||'J’ai compris')}</button>`;
  const top=!pr.card&&pr.title&&rk?`<div class="ph">${art(rk)}<div>${pr.head?`<p class="mute" style="font-size:13px">${esc(pr.head)}</p>`:''}<h2>${esc(pr.title)}</h2></div></div>`
   :`${pr.head?`<p class="mute">${esc(pr.head)}</p>`:''}${card}${pr.title&&!pr.card?`<h2>${esc(pr.title)}</h2>`:''}`;
- return `<div class="card ${ccls(pr.card||rk)}${pr.kind==='pick'||rk&&!pr.card?'':' reveal'}">${top}${pr.text?`<p class="big">${esc(pr.text)}</p>`:''}${pr.note?`<p class="warn">${esc(pr.note)}</p>`:''}${body}</div>`;
+ return `<div class="card ${ccls(pr.card||rk)}${pr.kind==='pick'||rk&&!pr.card?'':' reveal'}">${top}${read}${hint}${pr.text?`<p class="big">${esc(pr.text)}</p>`:''}${pr.note?`<p class="warn">${esc(pr.note)}</p>`:''}${body}</div>`;
 }
 const guardHTML=g=>`<div class="card reveal"><h2>${esc(g)}</h2><p>${esc(S.phase==='night'?'Prends l’appareil. Les autres gardent les yeux fermés.':'Prends l’appareil et regarde-le discrètement.')}</p><button class="main big" data-pg>Je suis ${esc(g)}</button></div>`;
 function curHTML(c){return c.guard?guardHTML(c.guard):promptHTML(c.pr,c.st);}
@@ -812,7 +823,7 @@ function askOne(id,pr){const p=P(id);
  return askScreen(pr,S.mode==='online'?p.name:null);
 }
 async function ask(ids,pr){ids=[].concat(ids);
- if(S.mode==='centre'&&ids.length>1){const a=await askScreen(pr);return ids.map(()=>a);}
+ if((S.mode==='centre'||S.mode==='mj')&&ids.length>1){const a=await askScreen(pr);return ids.map(()=>a);}
  return Promise.all(ids.map(id=>askOne(id,pr)));
 }
 const ask1=async(id,pr)=>(await askOne(id,pr)).v;
@@ -858,7 +869,7 @@ V.deal=()=>{
  ${extra?`<p class="warn">${esc(extra)}</p>`:''}
  <button class="gold big" data-a="hide">J’ai retenu, je cache</button></div>`;
 };
-const INTRO_HELP={centre:'Quand le récit est terminé, tout le monde ferme les yeux. L’appareil reste au centre de la table : chaque rôle appelé ouvre les yeux et le touche.',tour:'Chaque nuit, l’appareil fera le tour de la table : quand on vous le passe, ouvrez les yeux, suivez les instructions, puis passez-le à votre voisin. Tout le monde reçoit une question, pour que personne ne se trahisse.',online:'La nuit, gardez votre téléphone en main, écran contre vous. Quand votre rôle est appelé, ouvrez les yeux et répondez sur votre téléphone.'};
+const INTRO_HELP={mj:'Le maître du jeu lit ce récit à voix haute. Ensuite, tout le monde ferme les yeux sauf lui : il appelle chaque rôle en lisant les textes affichés, et touche les choix que les joueurs lui désignent en silence.',centre:'Quand le récit est terminé, tout le monde ferme les yeux. L’appareil reste au centre de la table : chaque rôle appelé ouvre les yeux et le touche.',tour:'Chaque nuit, l’appareil fera le tour de la table : quand on vous le passe, ouvrez les yeux, suivez les instructions, puis passez-le à votre voisin. Tout le monde reçoit une question, pour que personne ne se trahisse.',online:'La nuit, gardez votre téléphone en main, écran contre vous. Quand votre rôle est appelé, ouvrez les yeux et répondez sur votre téléphone.'};
 V.intro=()=>`<div class="card"><h2>${esc(S.village)}</h2><p class="big">${S._loading?'<span class="think"></span>Le maître du jeu prépare son récit…':esc(S.story[0]||'')}</p>
 <p class="mute">${INTRO_HELP[S.mode]||INTRO_HELP.centre}</p>
 <button class="main big" data-a="nightfall"${S._loading?' disabled':''}>Que la nuit tombe</button></div>`;
@@ -908,7 +919,7 @@ function isDummy(s){
  if(s==='renard')return !pw('renard')||S.foxLost;
  return !pw(STEPROLE[s]);
 }
-const NH=()=>S.mode==='centre'?`Nuit ${S.night} · les autres gardent les yeux fermés`:`Nuit ${S.night}`;
+const NH=()=>S.mode==='centre'||S.mode==='mj'?`Nuit ${S.night} · les autres gardent les yeux fermés`:`Nuit ${S.night}`;
 const STEP={
  async voleur(){const v=who('voleur');const both=S.reserve.every(k=>WOLFROLES.includes(k));
   const r=await ask1(v.id,{kind:'choice',head:NH(),title:'Le voleur',text:`Les deux cartes cachées au centre : ${S.reserve.map(k=>ROLES[k].n).join(' et ')}.`,note:both?'Deux loups : tu dois en prendre un.':'',buttons:[...S.reserve.map((k,i)=>({v:i,label:'Prendre : '+ROLES[k].n})),...(both?[]:[{v:-1,label:'Garder ma carte'}])]});
@@ -930,7 +941,7 @@ const STEP={
   if(!T.length){await ask(W.map(p=>p.id),{kind:'info',head:NH(),title:'Les loups-garous',text:'Il ne reste plus aucune proie : la meute ne chasse pas cette nuit.'});return;}
   const names=W.map(p=>p.name).join(', ');
   let victim;
-  if(S.mode==='centre'){victim=(await ask1(W[0].id,{kind:'pick',head:NH(),title:'Les loups-garous',text:`Loups : ${names}. Mettez-vous d’accord en silence.`,options:opts(T),confirm:'Dévorer'}))[0];}
+  if(S.mode==='centre'||S.mode==='mj'){victim=(await ask1(W[0].id,{kind:'pick',head:NH(),title:'Les loups-garous',text:`Loups : ${names}. Mettez-vous d’accord en silence.`,options:opts(T),confirm:'Dévorer'}))[0];}
   else{let note='';
    for(let round=1;round<=(S.mode==='online'?3:1);round++){
     const ans=await ask(W.map(p=>p.id),{kind:'pick',head:NH(),title:'Les loups-garous',text:`Loups : ${names}. Choisissez votre victime.${S.mode==='tour'?' En cas de désaccord, la victime la plus désignée l’emporte (tirage au sort si égalité).':' Il faut être d’accord.'}`,note,options:opts(T),confirm:'Dévorer'});
@@ -942,7 +953,7 @@ const STEP={
   const inf=pw('infect')&&!S.infectUsed&&who('infect');
   if(inf&&await ask1(inf.id,{kind:'choice',head:NH(),title:'L’infect père des loups',text:`La meute a choisi ${P(victim).name}. Veux-tu l’infecter au lieu de le dévorer ? (une seule fois par partie)`,buttons:[{v:false,label:'Non, dévorer'},{v:true,label:'Oui, infecter'}]})){
    S.act.infect=victim;P(victim).infected=true;S.infectUsed=true;
-   if(S.mode==='centre')await ask(W.map(p=>p.id),{kind:'info',head:NH(),title:'Infection',text:`Touchez discrètement l’épaule de ${P(victim).name}. Ce joueur sera réveillé juste après.`,confirm:'C’est fait'});
+   if(S.mode==='centre'||S.mode==='mj')await ask(W.map(p=>p.id),{kind:'info',head:NH(),title:'Infection',text:`Touchez discrètement l’épaule de ${P(victim).name}. Ce joueur sera réveillé juste après.`,confirm:'C’est fait'});
   }else S.act.wolf=victim;},
  async infecte(){const p=P(S.act.infect);await ask1(p.id,{kind:'info',head:'Infection',card:'loup',text:`${p.name}, tu as été infecté : tu es désormais loup-garou. Tu gardes ton rôle et ses pouvoirs, mais tu te réveilles avec les loups et gagnes avec eux.`});},
  async gml(){const g=who('gml');const t=alive().filter(p=>!isWolf(p)&&p.id!==S.act.wolf&&p.id!==S.act.infect);
@@ -962,15 +973,22 @@ async function sib(r,t){await ask(S.players.filter(p=>p.role===r&&p.alive).map(p
 
 async function nightfall(){
  S.night++;S.act={};S.phase='night';S.nightLabel='';TQ={};render();ambStart();
- await say(`Nuit ${S.night}. La nuit tombe sur ${S.village}. Tout le monde ferme les yeux.`+(S.mode==='tour'?' L’appareil va faire le tour de la table.':''));
+ const nf=`Nuit ${S.night}. La nuit tombe sur ${S.village}. Tout le monde ferme les yeux.`;
+ if(S.mode==='mj'){S.pend=nf+' ';cap(nf);}
+ else await say(nf+(S.mode==='tour'?' L’appareil va faire le tour de la table.':''));
  if(S.mode==='tour')await nightTour();
  else{if(S.night===1&&has('voleur'))await runStep('voleur');for(const s of buildQueue())await runStep(s);}
+ if(S.mode==='mj'&&S.pend){await askScreen({kind:'info',head:NH(),title:'Fin de la nuit',read:S.pend+' Le jour va se lever.',confirm:'C’est lu'});S.pend='';}
  S.nightLabel='';dawn();
 }
 async function runStep(s){
  if(s==='amoureux'&&S.lovers.length<2)return;
  const call=(S.mode==='online'&&CALL_ONLINE[s])||CALL[s];
  const dummy=isDummy(s);S.nightLabel=STEPNAME[s];render();
+ if(S.mode==='mj'){const pre=S.pend||'';S.pend='';cap(pre+call[0]);
+  await askScreen({kind:'info',head:NH(),title:STEPNAME[s],read:pre+call[0],text:dummy?'Ce rôle n’est pas en jeu ou ne peut pas agir. Faites comme s’il se réveillait : attendez quelques secondes, puis continuez.':'',confirm:dummy?'Continuer':'C’est lu'});
+  if(!dummy)await STEP[s]();
+  S.nightLabel='';S.pend=call[1]+' ';return;}
  await say(call[0]);
  if(dummy)await sleep(4000+Math.random()*4000);else await STEP[s]();
  S.nightLabel='';render();
@@ -1168,6 +1186,7 @@ document.addEventListener('click',async e=>{
  else if(a==='nightfall'){hush();nightfall();}
  else if(a==='afterdeath'){hush();afterDeaths();}
  else if(a==='timer')toggleTimer();
+ else if(a==='mjroles'){S.showRoles=!S.showRoles;render();}
  else if(a==='tovote')toVote();
  else if(a==='manualvote'){S.manualVote=true;cancelRemote();S.sel=[];render();}
  else if(a==='judge'){S.secondVote=true;S.judgeUsed=true;render();say('Le juge bègue exige un second vote, qui aura lieu juste après celui-ci.');}

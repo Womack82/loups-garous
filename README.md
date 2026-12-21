@@ -1,14 +1,16 @@
 # Loups-garous : le maître du jeu qui raconte
 
-Une app web pour jouer aux Loups-garous : le maître du jeu est l'app. Il raconte la partie à voix haute, appelle les rôles la nuit, compte les votes et annonce les morts. Tout le monde autour de la table joue.
+Une app web pour jouer aux Loups-garous : le maître du jeu peut être l'app, ou une personne guidée par l'app. Il raconte la partie à voix haute, appelle les rôles la nuit, compte les votes et annonce les morts. Tout le monde autour de la table joue.
 
-## Trois façons de jouer
+## Quatre façons de jouer
 
 - **Chacun son téléphone** (recommandé) : chaque joueur rejoint la partie avec un code ou un QR code, puis répond en silence sur son téléphone. L'appareil du maître du jeu raconte la partie. On peut aussi jouer sur cet appareil (« Je joue aussi sur cet appareil ») : il n'y a donc pas besoin d'un téléphone en plus. Ce mode demande Firebase (voir plus bas).
 - **L'appareil fait le tour** : un seul appareil, passé de main en main chaque nuit. Chaque joueur reçoit une question, même s'il n'a rien à faire, pour que personne ne se trahisse.
 - **Un appareil au centre** : chaque rôle appelé ouvre les yeux et vient toucher l'appareil posé au milieu de la table.
 
-Les deux derniers modes marchent sans aucune configuration.
+- **Un maître du jeu humain** : une personne ne joue pas. Elle tient l'appareil et lit à voix haute les textes affichés, puis touche les choix que les joueurs lui désignent en silence. Pas de voix de synthèse dans ce mode, mais la musique de nuit reste disponible. Le maître du jeu peut afficher les rôles de tous à tout moment.
+
+Les trois derniers modes marchent sans aucune configuration.
 
 ## Mise en ligne avec GitHub Pages
 
