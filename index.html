@@ -781,7 +781,7 @@ function promptHTML(pr,st){
  const card=pr.card&&ROLES[pr.card]?`${art(pr.card,'big')}<h2>${ROLES[pr.card].n}</h2><p>${esc(ROLES[pr.card].d)}</p>`:'';
  const rk=TITLE_ROLE[pr.title];
  const read=pr.read?`<div class="read"><span>À lire à voix haute</span><p>${esc(pr.read)}</p></div>`:'';
- const hint=S.mode==='mj'&&!IS_PLAYER&&S.phase==='night'&&!pr.read?(pr.kind==='pick'?'<p class="mute" style="font-size:13px">Touchez le choix que le joueur vous désigne en silence.</p>':pr.kind==='choice'?'<p class="mute" style="font-size:13px">Montrez les choix au joueur et touchez celui qu’il désigne.</p>':'<p class="mute" style="font-size:13px">Montrez discrètement cet écran au joueur.</p>'):'';
+ const hint=!IS_PLAYER&&S.mode==='mj'&&S.phase==='night'&&!pr.read?(pr.kind==='pick'?'<p class="mute" style="font-size:13px">Touchez le choix que le joueur vous désigne en silence.</p>':pr.kind==='choice'?'<p class="mute" style="font-size:13px">Montrez les choix au joueur et touchez celui qu’il désigne.</p>':'<p class="mute" style="font-size:13px">Montrez discrètement cet écran au joueur.</p>'):'';
  let body='';
  if(pr.kind==='pick'){const n=pr.n||1;
   body=`<div class="grid">${pr.options.map(o=>`<button class="pick${st.sel.includes(o.v)?' sel':''}" data-pp="${o.v}">${esc(o.label)}</button>`).join('')}</div>`
