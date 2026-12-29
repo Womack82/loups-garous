@@ -282,6 +282,8 @@ body.locked #main{pointer-events:none}
 #rolelist{display:grid;gap:8px;max-height:58vh;overflow:auto;margin:0 0 14px}
 #rolelist .dk div{display:flex;flex-direction:column}#rolelist .dk span{font-size:14px;color:#3D3935}
 #cfgsheet #rolesbtn{margin-top:4px}
+/* pas de bandeau du maître du jeu pendant la distribution */
+body.dealing #mc{display:none!important}body.dealing main{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 </style>
 </head>
 <body class="night">
@@ -771,6 +773,7 @@ function render(){
  document.body.classList.toggle('ingame',S.phase!=='setup');
  document.body.classList.toggle('mj',S.mode==='mj');
  document.body.classList.toggle('isnight',S.phase==='night');
+ document.body.classList.toggle('dealing',S.phase==='deal');
  $('#mc .who').firstChild.textContent=S.mode==='mj'?'À lire à voix haute':'Le maître du jeu';
  $('#ttl').textContent=S.phase==='setup'?'Loups-garous':S.village;
  $('#sub').textContent=S.phase==='setup'?'Un maître du jeu qui raconte la partie à voix haute':sc().t+' · '+(S.night?`Nuit ${S.night}`:'Avant la première nuit')+` · ${alive().length} en vie`;
