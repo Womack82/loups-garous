@@ -35,7 +35,7 @@ body.ingame #scene{height:118px}
 #scene .title h1{margin:0;color:var(--paper);text-shadow:0 2px 14px rgba(0,0,0,.7)}
 #scene .title small{display:block;color:var(--on-muted);font-size:13px;margin-top:4px}
 body:not(.ingame) #scene .title{top:30px}body:not(.ingame) #scene .title small{margin-top:10px}
-main{position:relative;max-width:560px;margin:-22px auto 0;padding:0 16px calc(190px + env(safe-area-inset-bottom))}
+main{position:relative;max-width:560px;margin:-22px auto 0;padding:0 16px var(--mpb,calc(28px + env(safe-area-inset-bottom)))}
 .card{background:var(--paper);color:var(--ink);border:1px solid var(--outline);border-radius:16px;padding:24px;margin:0 0 16px;
  box-shadow:0 18px 34px -12px rgba(28,25,23,.45),inset 0 -3px 0 var(--pshadow)}
 .card>h2::before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:var(--accent);margin:0 0 12px}
@@ -283,7 +283,7 @@ body.locked #main{pointer-events:none}
 #rolelist .dk div{display:flex;flex-direction:column}#rolelist .dk span{font-size:14px;color:#3D3935}
 #cfgsheet #rolesbtn{margin-top:4px}
 /* pas de bandeau du maître du jeu pendant la distribution */
-body.dealing #mc{display:none!important}body.dealing main{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+body.dealing #mc{display:none!important}
 body:not(.ingame) .row:has(> button.main):has(> button:not(.main)){align-items:stretch}
 /* compteurs de rôles : − et + toujours de la même taille, alignés en colonne */
 .cnt{flex:none;gap:8px}
@@ -383,6 +383,9 @@ function popTapped(){if(!tapSel)return;const el=document.querySelector('#main '+
 function syncDup(){const t=(S.lastText||'').replace(/\s+/g,' ').slice(0,60),m=$('#main');mc.classList.toggle('dup',!!t&&!!m&&m.textContent.replace(/\s+/g,' ').includes(t));}
 function cap(t){S.lastText=t;sayAt=Date.now();if($('#mctext').textContent!==t)animIn($('#mctext'),'txt-in');$('#mctext').textContent=t;$('#mcrep').disabled=!t;mc.classList.remove('hide');syncDup();}
 const REP_SVG=$('#mcrep').innerHTML,STOP_SVG='<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5" fill="currentColor"/></svg>';
+/* the page only keeps room at the bottom for the narrator bar when the bar is on screen */
+function fitBar(){const h=mc.offsetHeight;if(h)document.documentElement.style.setProperty('--mpb',(h+20)+'px');else document.documentElement.style.removeProperty('--mpb');}
+if(window.ResizeObserver)new ResizeObserver(fitBar).observe(mc);
 function speakState(on){mc.classList.toggle('speaking',on);duck(on);const r=$('#mcrep');if(!r)return;const l=on?'Arrêter la voix':'Réécouter';r.innerHTML=on?STOP_SVG:REP_SVG;r.setAttribute('aria-label',l);r.title=l;if(on)r.disabled=false;else r.disabled=!S.lastText;}
 /* voices: '' = automatic, 'g:<name>' = Google voice (needs GOOGLE_TTS_KEY), 'c:<name>' = Claude voice (claude.ai only), 'b:<voiceURI>' = browser voice */
 let frVoices=[];
