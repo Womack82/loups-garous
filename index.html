@@ -1026,7 +1026,7 @@ ${PS.err?`<p class="warn">${esc(PS.err)}</p>`:''}<p></p><div class="row" style="
    $('#jgo').disabled=true;$('#jgo').textContent='Connexion…';
    try{localStorage.setItem('lg-name',PS.name);await NET.join(PS.code,PS.name);PS.joined=true;PS.err='';}catch(e){PS.err=String(e.message||e);}renderPlayer();};
   return;}
- if(pr){if(PS.curId!==pr.id){PS.curId=pr.id;PS.cur={pr,st:{sel:[],extra:false},done:a=>{PS.cur=null;NET.answer({...a,id:pr.id});m.innerHTML=`<div class="card reveal"><p class="mute">Réponse envoyée.</p></div>`;}};if(navigator.vibrate)try{navigator.vibrate(60);}catch(e){}}
+ if(pr){if(PS.curId!==pr.id){PS.curId=pr.id;PS.cur={pr,st:{sel:[],extra:false},done:a=>{PS.cur=null;NET.answer({...a,id:pr.id});m.innerHTML=`<div class="card reveal"><p class="mute">Réponse envoyée.</p></div>`;}};if(navigator.vibrate)try{navigator.vibrate(pr.buzz?[250,120,250]:60);}catch(e){}}
   if(PS.cur){m.innerHTML=curHTML(PS.cur);return;}}
  else{PS.cur=null;PS.curId=null;}
  const ph=PS.pub.phase;
@@ -1178,7 +1178,7 @@ const CALL={
  charmes:['Les joueurs charmés se réveillent et se reconnaissent.','Les joueurs charmés se rendorment.'],
  corbeau:['Le corbeau se réveille. Sur qui veux-tu faire planer le soupçon ?','Le corbeau se rendort.']
 };
-const CALL_ONLINE={infecte:['Si un joueur a été infecté cette nuit, il découvre la nouvelle sur son téléphone.','Tout le monde dort à nouveau.']};
+const CALL_ONLINE={amoureux:['Tout le monde se réveille un court instant, sans un bruit. Regardez discrètement votre téléphone, lisez votre message, puis refermez les yeux.','Tout le monde a refermé les yeux. Les amoureux se rendorment, le cœur battant.'],infecte:['Si un joueur a été infecté cette nuit, il découvre la nouvelle sur son téléphone.','Tout le monde dort à nouveau.']};
 const STEPROLE={voleur:'voleur',cupidon:'cupidon',enfant:'enfant',chienloup:'chienloup',salvateur:'salvateur',voyante:'voyante',renard:'renard',gml:'gml',loupblanc:'loupblanc',sorciere:'sorciere',flute:'flute',corbeau:'corbeau'};
 const STEPNAME={voleur:'Le voleur',cupidon:'Cupidon',amoureux:'Les amoureux',enfant:'L’enfant sauvage',chienloup:'Le chien-loup',soeurs:'Les deux sœurs',freres:'Les trois frères',salvateur:'Le salvateur',voyante:'La voyante',renard:'Le renard',loups:'Les loups-garous',infecte:'Le joueur infecté',gml:'Le grand méchant loup',loupblanc:'Le loup blanc',sorciere:'La sorcière',flute:'Le joueur de flûte',charmes:'Les charmés',corbeau:'Le corbeau'};
 function buildQueue(){
@@ -1208,7 +1208,12 @@ const STEP={
   const r=await ask1(v.id,{kind:'choice',head:NH(),title:'Le voleur',text:`Les deux cartes cachées au centre : ${S.reserve.map(k=>ROLES[k].n).join(' et ')}.`,note:both?'Deux loups : tu dois en prendre un.':'',buttons:[...S.reserve.map((k,i)=>({v:i,label:'Prendre : '+ROLES[k].n})),...(both?[]:[{v:-1,label:'Garder ma carte'}])]});
   if(r>=0){const nr=S.reserve[r];S.reserve[r]='voleur';v.role=nr;if(S.mode!=='online')say('Voici ta nouvelle carte. Retiens-la bien.');await ask1(v.id,{kind:'info',head:'Ta nouvelle carte',card:nr,fx:'vol'+Date.now(),text:matesText(v)});}},
  async cupidon(){const c=who('cupidon');S.lovers=await ask1(c.id,{kind:'pick',head:NH(),title:'Cupidon',text:'Choisis les deux amoureux.',options:opts(alive()),n:2,confirm:'Unir ces deux cœurs'});},
- async amoureux(){await ask(S.lovers,{kind:'info',head:NH(),title:'Les amoureux',text:`${P(S.lovers[0]).name} et ${P(S.lovers[1]).name} sont liés pour la vie. Votre but : survivre ensemble, quitte à trahir votre camp.`,confirm:'Nous nous sommes reconnus'});},
+ async amoureux(){
+  if(S.mode==='online'){/* everyone looks at their phone, so nobody gives the lovers away */
+   await Promise.all(alive().map(p=>{const love=S.lovers.includes(p.id),o=love&&P(S.lovers.find(x=>x!==p.id));
+    return askOne(p.id,{kind:'info',head:NH(),title:'Les amoureux',buzz:1,text:love?`Cupidon t’a choisi. Tu es amoureux de ${o.name} : survivez ensemble, même contre votre camp. Referme les yeux.`:'Cupidon ne t’a pas choisi. Tu n’es amoureux de personne : garde bien le secret de la nuit. Referme les yeux.',confirm:'Je referme les yeux'});}));
+   return;}
+  await ask(S.lovers,{kind:'info',head:NH(),title:'Les amoureux',text:`${P(S.lovers[0]).name} et ${P(S.lovers[1]).name} sont liés pour la vie. Votre but : survivre ensemble, quitte à trahir votre camp.`,confirm:'Nous nous sommes reconnus'});},
  async enfant(){const c=who('enfant');S.mentor=(await ask1(c.id,{kind:'pick',head:NH(),title:'L’enfant sauvage',text:'Choisis ton modèle. S’il meurt, tu deviendras loup-garou.',options:opts(alive().filter(p=>p.id!==c.id)),confirm:'Choisir ce modèle'}))[0];},
  async chienloup(){const d=who('chienloup');d.turned=await ask1(d.id,{kind:'choice',head:NH(),title:'Le chien-loup',text:'Quel camp choisis-tu ?',buttons:[{v:false,label:'Fidèle au village'},{v:true,label:'Rejoindre les loups'}]});},
  async soeurs(){await sib('soeur','Les deux sœurs');},
@@ -1269,7 +1274,7 @@ async function runStep(s){
  const call=(S.mode==='online'&&CALL_ONLINE[s])||CALL[s];
  const dummy=isDummy(s);S.nightLabel=STEPNAME[s];render();
  if(S.mode==='mj'){const pre=S.pend||'';S.pend='';cap(pre+call[0]);
-  await askScreen({kind:'info',head:NH(),title:STEPNAME[s],read:pre+call[0],text:dummy?'Ce rôle n’est pas en jeu ou ne peut pas agir. Faites comme s’il se réveillait : attendez quelques secondes, puis continuez.':'',confirm:dummy?'Continuer':'C’est lu'});
+  await askScreen({kind:'info',head:NH(),title:STEPNAME[s],read:pre+call[0],text:dummy?'Ce rôle n’est pas en jeu ou ne peut pas agir. Faites comme s’il se réveillait : attendez quelques secondes, puis continuez.':s==='amoureux'?`Touchez discrètement l’épaule des deux amoureux : ${S.lovers.map(id=>P(id).name).join(' et ')}.`:'',confirm:dummy?'Continuer':'C’est lu'});
   if(!dummy)await STEP[s]();
   S.nightLabel='';S.pend=call[1]+' ';return;}
  await say(call[0]);
