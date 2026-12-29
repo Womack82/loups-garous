@@ -392,11 +392,15 @@ function speakBrowser(text){
  try{speechSynthesis.cancel();}catch(e){}
  return new Promise(res=>{
   const v=browserVoice();let i=0;
+  let t=null,over=false;
+  const end=()=>{if(over)return;over=true;clearTimeout(t);if(sayWake===end)sayWake=null;speakState(false);res();};
   const next=()=>{
-   if(tok!==sayTok||i>=parts.length){speakState(false);return res();}
+   clearTimeout(t);
+   if(over)return;if(tok!==sayTok||i>=parts.length)return end();
    const u=new SpeechSynthesisUtterance(parts[i++].trim());u.lang=v?v.lang:'fr-FR';if(v)u.voice=v;u.rate=S.cfg.rate||1;u.pitch=S.cfg.pitch||1;
-   u.onend=next;u.onerror=next;speechSynthesis.speak(u);
+   u.onend=next;u.onerror=next;t=setTimeout(next,Math.max(4000,u.text.length*120));speechSynthesis.speak(u);
   };
+  sayWake=end;
   speakState(true);next();
  });
 }
@@ -414,8 +418,8 @@ function gChunks(t,max=1200){if(t.length<=max)return [t];const out=[];let cur=''
 async function gFetch(text,voice){
  const rate=Math.min(1.5,Math.max(.7,S.cfg.rate||1));
  const k=voice+'|'+rate+'|'+text;if(gCache.has(k))return gCache.get(k);
- const call=withRate=>fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key='+encodeURIComponent(GKEY),{method:'POST',headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({input:{text},voice:{languageCode:'fr-FR',name:'fr-FR-Chirp3-HD-'+voice},audioConfig:{audioEncoding:'MP3',...(withRate&&rate!==1?{speakingRate:rate}:{})}})});
+ const call=withRate=>{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),10000);return fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key='+encodeURIComponent(GKEY),{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({input:{text},voice:{languageCode:'fr-FR',name:'fr-FR-Chirp3-HD-'+voice},audioConfig:{audioEncoding:'MP3',...(withRate&&rate!==1?{speakingRate:rate}:{})}})}).finally(()=>clearTimeout(to));};
  let r=await call(gRateOK);
  if(r.status===400&&gRateOK&&rate!==1){gRateOK=false;r=await call(false);}
  if(!r.ok)throw new Error('erreur '+r.status);
@@ -432,7 +436,7 @@ async function speakGoogle(text,voice){
   for(let i=0;i<parts.length;i++){
    const buf=await next;if(tok!==sayTok)return;
    if(i+1<parts.length)next=gFetch(parts[i+1],voice);
-   await new Promise(res=>{const C=actx();C.resume();const s=C.createBufferSource();s.buffer=buf;s.connect(C.destination);gSrc=s;s.onended=res;s.start();});
+   await new Promise(res=>{const C=actx();try{C.resume();}catch(e){}const s=C.createBufferSource();s.buffer=buf;s.connect(C.destination);gSrc=s;let done=false;const fin=()=>{if(done)return;done=true;clearTimeout(t);if(sayWake===fin)sayWake=null;res();};const t=setTimeout(fin,buf.duration*1000+2500);sayWake=fin;s.onended=fin;s.start();});
    gSrc=null;if(tok!==sayTok)return;
   }
   gFails=0;
@@ -461,7 +465,8 @@ function pageChanged(){const k=[S.phase,S.step,S.elimI,S.deal&&S.deal.i,S.deal&&
   /* « Réécouter » only replays the text of the page on screen */
   S.lastText='';$('#mctext').textContent='';$('#mcrep').disabled=true;}
  return ch;}
-function hush(){sayTok++;try{gSrc&&gSrc.stop();}catch(e){}gSrc=null;try{tts&&tts.stop();}catch(e){}try{speechSynthesis.cancel();}catch(e){}speakState(false);}
+let sayWake=null;
+function hush(){sayTok++;if(sayWake){const w=sayWake;sayWake=null;try{w();}catch(e){}}try{gSrc&&gSrc.stop();}catch(e){}gSrc=null;try{tts&&tts.stop();}catch(e){}try{speechSynthesis.cancel();}catch(e){}speakState(false);}
 $('#mcstop').onclick=hush;
 $('#mcrep').onclick=()=>{if(mc.classList.contains('speaking'))hush();else if(S.lastText)say(S.lastText);};
 
