@@ -118,6 +118,12 @@ body.ingame.host #scene .title{padding:0 60px}
 .card .timer{color:var(--ink);background:rgba(232,223,206,.55);border:1px solid var(--outline);border-radius:12px;padding:12px}
 .nbrow .timer{background:none;border:0;padding:0;min-width:110px}
 .modes{display:grid;gap:10px;margin-top:12px}
+.trial{margin-top:18px;border-top:1px solid var(--outline);padding-top:10px}
+.trial summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;min-height:44px;font-weight:600;color:var(--stone)}
+.trial summary::-webkit-details-marker{display:none}
+.trial summary::after{content:"";width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 6px 4px 0;transition:transform .2s}
+.trial[open] summary::after{transform:rotate(-135deg);margin-bottom:-4px}
+.trial .mode{width:100%;margin-top:6px}
 .card .mode{text-align:left;padding:14px 16px;display:flex;flex-direction:column;gap:4px;font-weight:400}
 .mode b{font-size:17px}.mode span{font-size:14px;color:var(--stone)}.mode em{font-style:normal;font-size:13px;font-weight:700;color:var(--primary)}
 .lobbyqr{display:flex;flex-direction:column;gap:14px;align-items:center;margin-top:10px;text-align:center}
@@ -792,11 +798,12 @@ ${FBC?`<div class="joinrow"><span>On vous a donné un code&nbsp;?</span><button 
 ${S.netErr?`<p class="warn">${esc(S.netErr)}</p>`:''}
 <div class="modes">
 <button class="mode" data-a="mode" data-v="online"${FBC?'':' disabled'}><b>Chacun son téléphone</b><span>Le plus discret : chaque joueur répond en silence sur son propre téléphone. Cet appareil raconte la partie, et vous pouvez aussi jouer dessus.</span>${FBC?'<em>Recommandé</em>':'<em>Indisponible ici : il faut la version hébergée de l’app.</em>'}</button>
-<button class="mode" data-a="mode" data-v="tour"><b>L’appareil fait le tour</b><span>Un seul appareil, passé de main en main chaque nuit. Tout le monde reçoit une question, pour que personne ne se trahisse.</span></button>
-<button class="mode" data-a="mode" data-v="centre"><b>Un appareil au centre</b><span>Le plus simple : chaque rôle appelé ouvre les yeux et vient toucher l’appareil posé au milieu de la table.</span></button>
 <button class="mode" data-a="mode" data-v="mj"><b>Un maître du jeu humain</b><span>Une personne ne joue pas : elle tient l’appareil et lit à voix haute les textes affichés. L’app lui dit quoi annoncer et retient les choix de chacun.</span></button>
 </div>
-${FBC?`<p></p>${(()=>{let l=null;try{l=JSON.parse(localStorage.getItem('lg-room')||'null');}catch(e){}return l&&Date.now()-l.t<6*3600e3?`<div class="row"><button class="main grow" data-a="back" data-v="${esc(l.code)}">Revenir dans ma partie (salle ${esc(l.code)}, ${esc(l.name)})</button></div>`:''})()}`:''}</div>`;
+${FBC?`<p></p>${(()=>{let l=null;try{l=JSON.parse(localStorage.getItem('lg-room')||'null');}catch(e){}return l&&Date.now()-l.t<6*3600e3?`<div class="row"><button class="main grow" data-a="back" data-v="${esc(l.code)}">Revenir dans ma partie (salle ${esc(l.code)}, ${esc(l.name)})</button></div>`:''})()}`:''}
+<details class="trial"><summary>Réglages</summary>
+<button class="mode" data-a="mode" data-v="centre"><b>Partie d’essai</b><span>Pour découvrir l’app ou faire un test : un seul appareil posé au milieu de la table, chaque rôle appelé vient le toucher. On peut entendre qui se lève, donc ce mode n’est pas fait pour une vraie partie.</span></button>
+</details></div>`;
  if(S.step==='lobby'){const k=S.order.length;return `<div class="card reveal">
 <h2>Salle ${esc(S.code)}</h2>
 <p>Chaque joueur scanne ce code avec son téléphone, ou ouvre l’app, touche « Rejoindre une partie avec un code » et tape <b>${esc(S.code)}</b>.</p>
