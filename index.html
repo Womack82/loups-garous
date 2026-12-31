@@ -518,6 +518,7 @@ function gNote(){const m=/403|denied|PERMISSION/i.test(S.gErr||'')?'Google refus
  let n=$('#gnote');if(!n){n=document.createElement('p');n.id='gnote';n.style.cssText='flex-basis:100%;order:4;margin:4px 0 0;font-size:12px;color:#C9A66B';$('#mc .in').appendChild(n);}n.textContent=m+' : voix du téléphone utilisée.';}
 async function say(text){
  cap(text);hush();
+ if(S.human&&S.mode==='online'){speakState(true);await new Promise(res=>{const fin=()=>{clearTimeout(t);if(sayWake===fin)sayWake=null;res();};const t=setTimeout(fin,window.LG_FAST?300:Math.max(2500,text.length*70));sayWake=fin;});if(!sayWake)speakState(false);return;}
  if(!S.cfg.audio||S.mode==='mj'||window.LG_MUTE)return;
  const v=S.cfg.voice||'';
  if(gOn()&&(v.startsWith('g:')||!v)){try{return await speakGoogle(text,v.slice(2)||GDEF);}catch(e0){let e=e0;
@@ -906,7 +907,8 @@ function render(){
  if(oldTtl!==$('#ttl').textContent)animIn($('#scene .title'),'ttl-in');
  popTapped();
  if(S.phase==='setup'&&!CUR)bindSetup();
- if(S.mode==='mj'&&!['setup','deal'].includes(S.phase))$('#main').insertAdjacentHTML('beforeend',`<div class="card"><button data-a="mjroles">${S.showRoles?'Cacher les rôles':'Voir les rôles de tous (maître du jeu)'}</button>${S.showRoles?`<table style="margin-top:10px"><tbody>${S.players.map(p=>`<tr><td>${esc(p.name)}${S.lovers.includes(p.id)?' ♥':''}${S.charmed.includes(p.id)?' (charmé)':''}</td><td class="${isWolf(p)?'loups':''}">${esc(rname(p))}${p.infected?' (infecté)':''}</td><td class="${p.alive?'alive':'mute'}">${p.alive?'En vie':'Mort'}</td></tr>`).join('')}</tbody></table>`:''}</div>`);
+ {const w=$('#mc .who');if(w&&w.firstChild)w.firstChild.nodeValue=S.human&&S.mode==='online'?'À lire à voix haute':'Le maître du jeu';document.body.classList.toggle('human',!!(S.human&&S.mode==='online'));}
+ if((S.mode==='mj'||S.human&&S.mode==='online')&&!['setup','deal'].includes(S.phase))$('#main').insertAdjacentHTML('beforeend',`<div class="card"><button data-a="mjroles">${S.showRoles?'Cacher les rôles':'Voir les rôles de tous (maître du jeu)'}</button>${S.showRoles?`<table style="margin-top:10px"><tbody>${S.players.map(p=>`<tr><td>${esc(p.name)}${S.lovers.includes(p.id)?' ♥':''}${S.charmed.includes(p.id)?' (charmé)':''}</td><td class="${isWolf(p)?'loups':''}">${esc(rname(p))}${p.infected?' (infecté)':''}</td><td class="${p.alive?'alive':'mute'}">${p.alive?'En vie':'Mort'}</td></tr>`).join('')}</tbody></table>`:''}</div>`);
  if(S.step==='lobby'&&S.phase==='setup')drawQR();
  if(S.mode==='online'){
   /* while the narrating phone shows its owner's own question, the others still get the live public page (vote count…) */
@@ -922,18 +924,23 @@ const plural=(k,v)=>v>1?(k==='loup'?'Loups-garous':ROLES[k].n+(/s$/.test(ROLES[k
 V.setup=()=>{
  const n=S.nb;
  if(S.step===0)return `<div class="card reveal">
-<h2>Comment voulez-vous jouer ?</h2>
 ${(()=>{const g=!IS_PLAYER&&loadSave();return g?`<div class="row"><button class="main grow" data-a="resume">Reprendre la partie à ${esc(g.S.village)} (${saveLabel(g)})</button></div><p></p>`:''})()}
-${FBC?`<div class="joinrow"><span>On vous a donné un code&nbsp;?</span><button class="gold" data-a="join">Rejoindre</button></div>`:''}
 ${S.netErr?`<p class="warn">${esc(S.netErr)}</p>`:''}
 <div class="modes">
-<button class="mode" data-a="mode" data-v="online"${FBC?'':' disabled'}><b>Chacun son téléphone</b><span>Le plus discret : chaque joueur répond en silence sur son propre téléphone. Cet appareil raconte la partie, et vous pouvez aussi jouer dessus.</span>${FBC?'<em>Recommandé</em>':'<em>Indisponible ici : il faut la version hébergée de l’app.</em>'}</button>
-<button class="mode" data-a="mode" data-v="mj"><b>Un maître du jeu humain</b><span>Une personne ne joue pas : elle tient l’appareil et lit à voix haute les textes affichés. L’app lui dit quoi annoncer et retient les choix de chacun.</span></button>
+<button class="mode" data-a="create"${FBC?'':' disabled'}><b>Créer une partie</b><span>Vous préparez la partie sur ce téléphone, puis chaque joueur la rejoint avec le sien.</span>${FBC?'':'<em>Indisponible ici : il faut la version hébergée de l’app.</em>'}</button>
+<button class="mode" data-a="join"${FBC?'':' disabled'}><b>Rejoindre une partie</b><span>Quelqu’un a créé la partie : scannez son QR code ou tapez son code.</span></button>
 </div>
-${FBC?`<p></p>${(()=>{let l=null;try{l=JSON.parse(localStorage.getItem('lg-room')||'null');}catch(e){}return l&&Date.now()-l.t<6*3600e3?`<div class="row"><button class="main grow" data-a="back" data-v="${esc(l.code)}">Revenir dans ma partie (salle ${esc(l.code)}, ${esc(l.name)})</button></div>`:''})()}`:''}
-<details class="trial"><summary>Réglages</summary>
-<button class="mode" data-a="mode" data-v="centre"><b>Partie d’essai</b><span>Pour découvrir l’app ou faire un test : un seul appareil posé au milieu de la table, chaque rôle appelé vient le toucher. On peut entendre qui se lève, donc ce mode n’est pas fait pour une vraie partie.</span></button>
-</details></div>`;
+${FBC?`${(()=>{let l=null;try{l=JSON.parse(localStorage.getItem('lg-room')||'null');}catch(e){}return l&&Date.now()-l.t<6*3600e3?`<p></p><div class="row"><button class="main grow" data-a="back" data-v="${esc(l.code)}">Revenir dans ma partie (salle ${esc(l.code)}, ${esc(l.name)})</button></div>`:''})()}`:''}
+${/[?&]essai=1/.test(location.search)?`<details class="trial"><summary>Essai</summary>
+<button class="mode" data-a="mode" data-v="centre"><b>Partie d’essai</b><span>Un seul appareil posé au milieu de la table, pour tester l’app.</span></button>
+</details>`:''}</div>`;
+ if(S.step==='conteur')return `<div class="card reveal">
+<h2>Qui raconte la partie ?</h2>
+<p>Dans les deux cas, chaque joueur répond sur son propre téléphone.</p>
+<div class="modes">
+<button class="mode" data-a="mode" data-v="online"><b>Le conteur IA</b><span>Ce téléphone raconte l’histoire à voix haute et mène la partie. Vous pouvez aussi jouer dessus.</span><em>Recommandé</em></button>
+<button class="mode" data-a="mode" data-v="online" data-h="1"><b>Un conteur humain</b><span>Une personne ne joue pas : elle lit à voix haute les textes qui s’affichent sur ce téléphone et voit les rôles de tous.</span></button>
+</div></div>`;
  if(S.step==='lobby'){const k=S.order.length;return `<div class="card reveal">
 <h2>Salle ${esc(S.code)}</h2>
 <p>Chaque joueur scanne ce code avec son téléphone, ou ouvre l’app, touche « Rejoindre une partie avec un code » et tape <b>${esc(S.code)}</b>.</p>
@@ -943,7 +950,7 @@ ${FBC?`<p></p>${(()=>{let l=null;try{l=JSON.parse(localStorage.getItem('lg-room'
 <p class="mute">Rangez-les <b>dans l’ordre où vous êtes assis</b>, dans le sens des aiguilles d’une montre : certains rôles ont besoin de connaître vos voisins.</p>
 ${k?`<div class="lobby">${S.order.map((u,i)=>`<div class="lp"><span class="grip" title="Glisser pour déplacer" aria-hidden="true">⠿</span><span class="nmb">${i+1}</span><b class="grow">${esc(S.roomPlayers[u]?.name||'?')}${u==='local'?' <span class="mute">(cet appareil)</span>':''}</b>
 <button data-a="mv" data-i="${i}" data-d="-1" aria-label="Monter"${i?'':' disabled'}>↑</button><button data-a="mv" data-i="${i}" data-d="1" aria-label="Descendre"${i<k-1?'':' disabled'}>↓</button><button data-a="kick" data-u="${esc(u)}" aria-label="Retirer">✕</button></div>`).join('')}</div>`:'<p><span class="think"></span>En attente des joueurs…</p>'}
-${S.hostPlays?'':`<div class="row" style="margin-top:14px"><input id="hostname" placeholder="Votre prénom" maxlength="24" autocomplete="off" style="flex:1;min-width:150px" value="${esc(S.hostName||'')}"><button data-a="hostplays">Je joue aussi sur cet appareil</button></div>
+${S.hostPlays||S.human?'':`<div class="row" style="margin-top:14px"><input id="hostname" placeholder="Votre prénom" maxlength="24" autocomplete="off" style="flex:1;min-width:150px" value="${esc(S.hostName||'')}"><button data-a="hostplays">Je joue aussi sur cet appareil</button></div>
 ${S.netErr?`<p class="warn" role="alert">${esc(S.netErr)}</p>`:''}
 <p class="mute" style="margin-top:6px">Pas besoin d’un téléphone en plus pour le maître du jeu : ses questions s’afficheront ici derrière un écran de garde, à prendre en main discrètement.</p>`}
 ${(()=>{const d=dupNames(S.order.map(u=>S.roomPlayers[u]?.name));return d.size?`<p class="warn" role="alert">Deux joueurs ont le même prénom (${esc(S.order.map(u=>S.roomPlayers[u]?.name).find(n=>d.has(nkey(n))))}). Retirez-en un avec ✕ : il pourra revenir avec une initiale en plus.</p>`:''})()}
@@ -1711,7 +1718,8 @@ document.addEventListener('click',async e=>{
   if(S.sel.includes(id))S.sel=S.sel.filter(x=>x!==id);else{S.sel.push(id);if(S.sel.length>m)S.sel.shift();}
   render();return;}
  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
- if(a==='mode'){S.mode=b.dataset.v;if(S.mode==='online'){try{await hostRoom();}catch(err){S.mode='';S.netErr=String(err&&err.message||err);render();return;}S.step='lobby';}else S.step=1;render();}
+ if(a==='create'){S.step='conteur';S.netErr='';render();}
+ else if(a==='mode'){S.mode=b.dataset.v;S.human=S.mode==='online'&&!!b.dataset.h;if(S.mode==='online'){try{await hostRoom();}catch(err){S.mode='';S.netErr=String(err&&err.message||err);render();return;}S.step='lobby';}else S.step=1;render();}
  else if(a==='resume'){resumeGame();}
  else if(a==='join'){location.href=location.pathname+'?rejoindre=1';}
  else if(a==='back'){location.href=location.pathname+'?salle='+encodeURIComponent(b.dataset.v);}
