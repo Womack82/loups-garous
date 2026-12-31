@@ -99,6 +99,7 @@ body.ingame.host #scene .title{padding:0 60px}
 #gear:focus-visible,#cfgsheet button:focus-visible{outline:3px solid var(--seer);outline-offset:2px}
 #cfgsheet{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
 #cfgsheet[hidden],#cfgsheet [hidden]{display:none}
+#cfghome,#cfgend{display:flex;flex-direction:column;gap:12px}#cfghome h2,#cfgend h2,#cfghome p,#cfgend p{margin-bottom:0}#cfghome p,#cfgend p{margin-bottom:6px}#cfghome button,#cfgend button{width:100%;margin:0}
 #cfgsheet .sh{background:#FAF5EB;color:#1C1917;width:min(560px,100%);border-radius:18px 18px 0 0;padding:22px 18px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -12px 30px rgba(0,0,0,.4);display:flex;flex-direction:column}
 #cfgsheet h2{font-family:"Pirata One",serif;font-weight:400;font-size:30px;margin:0 0 12px;color:#1C1917}
 #cfgsheet p{margin:0 0 16px;color:#3D3935}
@@ -399,7 +400,7 @@ body.player #mcrep,body.player #mcstop,body.player .novoice{display:none!importa
 <button id="endask" class="danger">Terminer la partie</button>
 <button id="cfgclose">Fermer</button></div>
 <div id="cfgroles" hidden><h2>Les rôles de la partie</h2><div id="rolelist"></div><button id="rolesback">Retour</button></div>
-<div id="cfgend" hidden><h2>Terminer la partie ?</h2><p>La partie en cours s’arrête et vous revenez au choix du mode de jeu. Les prénoms et les réglages sont gardés.</p>
+<div id="cfgend" hidden><h2>Terminer la partie ?</h2><p>La partie en cours s’arrête et vous revenez à l’accueil. Les prénoms et les réglages sont gardés.</p>
 <button id="endno">Continuer la partie</button><button id="endyes" class="danger solid">Oui, terminer</button></div>
 <div id="cfghome" hidden><h2>Revenir à l’accueil ?</h2><p id="homeq"></p>
 <button id="homeno">Rester dans la partie</button><button id="homeyes" class="danger solid">Revenir à l’accueil</button></div>
