@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Loups-garous · grille de test</title>
+<style>
+:root{--z:.6}
+*{box-sizing:border-box}
+body{margin:0;background:#161413;color:#F3E9D6;font:15px/1.45 system-ui,-apple-system,sans-serif}
+header{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:12px 18px;background:#23201E;border-bottom:1px solid #3D3935}
+h1{font-size:18px;margin:0 8px 0 0}
+label{display:flex;align-items:center;gap:8px;color:#D6CEBF}
+input[type=number]{width:64px;padding:6px 8px;border-radius:8px;border:1px solid #5A534C;background:#161413;color:#F3E9D6;font:inherit}
+button{padding:8px 16px;border:0;border-radius:10px;background:#D9A441;color:#1C1917;font:700 15px system-ui,sans-serif;cursor:pointer}
+#hint{color:#B5AC9E;font-size:14px;flex-basis:100%}
+#grid{display:flex;flex-wrap:wrap;gap:16px;padding:16px 18px 40px;align-items:flex-start}
+.ph{width:calc(390px*var(--z));flex:none}
+.ph b{display:block;margin:0 0 6px;font-size:14px;color:#D9A441;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph.host b{color:#F3E9D6}
+.box{width:calc(390px*var(--z));height:calc(844px*var(--z));overflow:hidden;border-radius:14px;outline:2px solid #3D3935}
+.ph.host .box{outline-color:#D9A441}
+iframe{width:390px;height:844px;border:0;transform:scale(var(--z));transform-origin:0 0;background:#161413}
+</style></head><body>
+<header>
+ <h1>Grille de test</h1>
+ <label>Joueurs <input type="number" id="n" min="5" max="18" value="11"></label>
+ <label>Taille <input type="range" id="z" min="0.35" max="1" step="0.05" value="0.6"></label>
+ <button id="go">Lancer</button>
+ <span id="hint">Appuie sur « Lancer », puis dans le téléphone « Narrateur » choisis « Chacun son téléphone ». Les joueurs rejoignent la salle tout seuls ; tu fais ensuite les actions de chacun dans son écran.</span>
+</header>
+<div id="grid"></div>
+<script>
+const NAMES=['Alice','Bruno','Chloé','David','Emma','Félix','Gaëlle','Hugo','Inès','Jules','Kenza','Léo','Manon','Nathan','Olivia','Paul','Rose','Simon'];
+const grid=document.getElementById('grid');
+const z=document.getElementById('z');
+z.oninput=()=>document.documentElement.style.setProperty('--z',z.value);
+function phone(label,src,host){
+ const d=document.createElement('div');d.className='ph'+(host?' host':'');
+ d.innerHTML='<b></b><div class="box"><iframe allow="autoplay"></iframe></div>';
+ d.querySelector('b').textContent=label;const f=d.querySelector('iframe');f.src=src;grid.appendChild(d);return f;
+}
+const wait=(test,ms=60000)=>new Promise((ok,ko)=>{const t0=Date.now();const iv=setInterval(()=>{let v=null;try{v=test();}catch(e){}if(v){clearInterval(iv);ok(v);}else if(Date.now()-t0>ms){clearInterval(iv);ko(new Error('délai dépassé'));}},300);});
+let busy=false;
+document.getElementById('go').onclick=async()=>{
+ if(busy)return;busy=true;grid.innerHTML='';
+ const n=Math.min(18,Math.max(5,+document.getElementById('n').value||11));
+ const base=location.pathname.replace(/test\.html$/,'')+'index.html';
+ const host=phone('Narrateur',base+'?grille=1',true);
+ const hint=document.getElementById('hint');hint.textContent='Dans le téléphone « Narrateur », choisis « Chacun son téléphone » : les joueurs rejoindront la salle dès que le code s’affiche.';
+ try{
+  const code=await wait(()=>{const c=host.contentDocument.querySelector('.code');return c&&c.textContent.trim();},600000);
+  hint.textContent='Salle '+code+' : les joueurs arrivent…';
+  for(let i=0;i<n;i++){
+   const name=NAMES[i];const f=phone(name,base+'?grille=1&salle='+encodeURIComponent(code),false);
+   (async()=>{const doc=await wait(()=>{const d=f.contentDocument;return d&&d.querySelector('#jname')&&d.querySelector('#jgo')&&d;});
+    const inp=doc.querySelector('#jname');inp.value=name;inp.dispatchEvent(new Event('input',{bubbles:true}));doc.querySelector('#jgo').click();})().catch(e=>console.warn(name,e));
+  }
+  hint.textContent='Salle '+code+' : '+n+' joueurs. Lance la partie depuis le Narrateur, puis réponds dans l’écran de chaque joueur.';
+ }catch(e){hint.textContent='Problème : '+e.message;}
+ busy=false;
+};
+</script>
+</body></html>

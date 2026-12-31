@@ -827,7 +827,8 @@ function revealFX(){
 }
 new MutationObserver(revealFX).observe(document.documentElement,{childList:true,subtree:true});
 const SAVE_PH=['deal','intro','dawn','elim','debate','vote'];
-function saveGame(resume){if(IS_PLAYER)return;try{localStorage.setItem('lg-game',JSON.stringify({t:Date.now(),resume,S}));}catch(e){}}
+const GRID=/[?&]grille=1/.test(location.search);
+function saveGame(resume){if(IS_PLAYER||GRID)return;try{localStorage.setItem('lg-game',JSON.stringify({t:Date.now(),resume,S}));}catch(e){}}
 function dropSave(){try{localStorage.removeItem('lg-game');}catch(e){}}
 function loadSave(){try{const g=JSON.parse(localStorage.getItem('lg-game')||'null');return g&&Date.now()-g.t<12*3600e3&&g.S&&g.S.players&&g.S.players.length?g:null;}catch(e){return null;}}
 function saveLabel(g){const n=g.S.night;return (g.S.mode==='online'?'salle '+g.S.code+', ':'')+(g.resume==='night'?'nuit '+(n+1):['deal','intro'].includes(g.S.phase)||!n?'avant la première nuit':'jour '+n);}
@@ -997,6 +998,8 @@ const NET={db:null,uid:null,code:null,_init:null,
    await loadScript(base+'firebase-database-compat.js');
    firebase.initializeApp(FBC.config);
    if(FBC.emulator){firebase.auth().useEmulator(FBC.emulator.auth);firebase.database().useEmulator(FBC.emulator.host,FBC.emulator.port);}
+   /* test grid (test.html): each frame is a separate player, so it must not share the saved sign-in */
+   if(window.self!==window.top&&/[?&]grille=1/.test(location.search))await firebase.auth().setPersistence(firebase.auth.Auth.Persistence.NONE);
    const cred=await firebase.auth().signInAnonymously();
    this.uid=cred.user.uid;this.db=firebase.database();
   })();
@@ -1046,7 +1049,7 @@ const NET={db:null,uid:null,code:null,_init:null,
    else throw new Error(`« ${name} » est déjà pris dans cette partie. Ajoute une initiale, par exemple « ${name} B. ».`);}
   this.code=code;
   await this.ref(`players/${this.uid}`).set({name,t:Date.now(),...(rejoin?{rejoin:true}:{})});
-  try{localStorage.setItem('lg-room',JSON.stringify({code,name,t:Date.now()}));}catch(e){}
+  if(!GRID)try{localStorage.setItem('lg-room',JSON.stringify({code,name,t:Date.now()}));}catch(e){}
   this.ref(`priv/${this.uid}`).on('value',s=>{PS.priv=s.val()||{};renderPlayer();});
   this.ref('pub').on('value',s=>{PS.pub=s.val()||{};renderPlayer();});
   this.ref(`players/${this.uid}`).on('value',s=>{if(PS.joined&&!s.exists()){PS.kicked=true;renderPlayer();}});
