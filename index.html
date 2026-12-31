@@ -317,6 +317,9 @@ body:not(.ingame) .row:has(> button.main):has(> button:not(.main)){align-items:s
 .vil .d b{display:block;margin-top:5px;font-size:14px;color:#1C1917;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vil .d small{display:block;font-size:12px;color:#57534E;line-height:1.25}
 body.isnight .vil .st h3,body.isnight .vil .r b,body.isnight .vil .d b{color:var(--ink)}
+
+/* téléphones des joueurs : le texte du maître du jeu sans la voix */
+body.player #mcrep,body.player #mcstop,body.player .novoice{display:none!important}
 </style>
 </head>
 <body class="night">
@@ -408,7 +411,7 @@ let tapSel=null;
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-pick],[data-pp]');tapSel=t?(t.dataset.pick!=null?`[data-pick="${t.dataset.pick}"]`:`[data-pp="${t.dataset.pp}"]`):null;},{capture:true});
 function popTapped(){if(!tapSel)return;const el=document.querySelector('#main '+tapSel);tapSel=null;if(el&&el.classList.contains('sel'))animIn(el,'pop');}
 function syncDup(){const t=(S.lastText||'').replace(/\s+/g,' ').slice(0,60),m=$('#main');mc.classList.toggle('dup',!!t&&!!m&&m.textContent.replace(/\s+/g,' ').includes(t));}
-function cap(t){S.lastText=t;sayAt=Date.now();if($('#mctext').textContent!==t)animIn($('#mctext'),'txt-in');$('#mctext').textContent=t;$('#mcrep').disabled=!t;mc.classList.remove('hide');syncDup();}
+function cap(t){S.lastText=t;sayAt=Date.now();if($('#mctext').textContent!==t)animIn($('#mctext'),'txt-in');$('#mctext').textContent=t;$('#mcrep').disabled=!t;mc.classList.remove('hide');syncDup();if(!IS_PLAYER)syncNet();}
 const REP_SVG=$('#mcrep').innerHTML,STOP_SVG='<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5" fill="currentColor"/></svg>';
 /* the page only keeps room at the bottom for the narrator bar when the bar is on screen */
 function fitBar(){const h=mc.offsetHeight;if(h)document.documentElement.style.setProperty('--mpb',(h+20)+'px');else document.documentElement.style.removeProperty('--mpb');}
@@ -840,6 +843,15 @@ async function resumeGame(){const g=loadSave();if(!g)return;
  else if(S.mode==='online'&&S.phase==='deal')dealOnline();
  else if(S.mode==='online'&&S.phase==='vote')toVote(!!S.secondRound);
  else{render();scrollTo(0,0);if(S.phase==='elim')sayElim();else if(S.lastText)say(S.lastText);}}
+/* public screens shown on every player's phone too (without the narrator's buttons) */
+const MIRROR=['intro','dawn','elim','debate','vote','hunter','servante'];
+function mirrorHTML(){const c=$('#main').cloneNode(true);
+ /* the card of the eliminated player sits in a button on the narrator's phone: keep it as a picture */
+ c.querySelectorAll('button.escene').forEach(b=>{const d=document.createElement('div');d.className=b.className;d.innerHTML=b.innerHTML;b.replaceWith(d);});
+ c.querySelectorAll('button,input,select,label,[data-a],.undo').forEach(e=>e.remove());
+ c.querySelectorAll('.row').forEach(r=>{if(!r.textContent.trim()&&!r.querySelector('img'))r.remove();});
+ c.querySelectorAll('.card').forEach(k=>{if(!k.textContent.trim()&&!k.querySelector('img'))k.remove();});
+ return c.innerHTML;}
 function render(){
  const ch=pageChanged(),oldTtl=$('#ttl').textContent;
  document.body.classList.toggle('ingame',S.phase!=='setup');
@@ -857,6 +869,7 @@ function render(){
  if(S.phase==='setup'&&!CUR)bindSetup();
  if(S.mode==='mj'&&!['setup','deal'].includes(S.phase))$('#main').insertAdjacentHTML('beforeend',`<div class="card"><button data-a="mjroles">${S.showRoles?'Cacher les rôles':'Voir les rôles de tous (maître du jeu)'}</button>${S.showRoles?`<table style="margin-top:10px"><tbody>${S.players.map(p=>`<tr><td>${esc(p.name)}${S.lovers.includes(p.id)?' ♥':''}${S.charmed.includes(p.id)?' (charmé)':''}</td><td class="${isWolf(p)?'loups':''}">${esc(rname(p))}${p.infected?' (infecté)':''}</td><td class="${p.alive?'alive':'mute'}">${p.alive?'En vie':'Mort'}</td></tr>`).join('')}</tbody></table>`:''}</div>`);
  if(S.step==='lobby'&&S.phase==='setup')drawQR();
+ if(S.mode==='online'&&!(CUR&&!CUR.hidden))S.screen=MIRROR.includes(S.phase)?mirrorHTML():'';
  syncNet();
  keepAwake(S.phase!=='setup');syncDup();
  if(!IS_PLAYER){if(S.phase==='end')dropSave();else if(SAVE_PH.includes(S.phase)&&!S._loading&&!CUR)saveGame('screen');}
@@ -1082,6 +1095,8 @@ function syncNet(){
   /* cards still in play: every card whose owner has not been revealed (the deck itself is public) */
   left:(()=>{const c={};S.players.filter(p=>p.alive||p.hidden).forEach(p=>{c[p.role]=(c[p.role]||0)+1;});const o={loups:0,village:1,solo:2};
    return Object.entries(c).map(([k,n])=>({k,n})).sort((a,b)=>(o[ROLES[a.k]?.camp]??3)-(o[ROLES[b.k]?.camp]??3)||b.n-a.n);})(),
+  screen:S.screen||'',cap:S.mode==='online'&&S.phase!=='setup'?S.lastText||'':'',
+  tm:S.phase==='debate'?(S.running?{end:Date.now()+S.left*1000}:{left:S.left}):null,
   winner:S.phase==='end'?WIN[S.winner][0]:'',text:S.phase==='end'?S.endText||'':'',
   final:S.phase==='end'?S.players.map(p=>({n:p.name,r:rname(p),a:p.alive})):null};
  const j=JSON.stringify(pub);if(j!==lastPub){lastPub=j;NET.setPub(pub);}
@@ -1090,7 +1105,13 @@ function syncNet(){
 /* ---------- player phone ---------- */
 const PS={code:(new URLSearchParams(location.search).get('salle')||'').toUpperCase(),name:'',priv:{},pub:{},joined:false,err:'',cur:null,curId:null,show:false};
 let plKey='';
-function renderPlayer(){renderPlayer0();keepAwake(!!PS.joined&&!PS.kicked&&PS.pub.phase!=='end');
+/* the narrator's text, without the voice, and the debate clock */
+function plCap(){const t=PS.joined&&!PS.kicked&&PS.pub.phase!=='end'?PS.pub.cap||'':'';
+ if(!t){mc.classList.add('hide');return;}mc.classList.remove('hide');if($('#mctext').textContent!==t){$('#mctext').textContent=t;animIn($('#mctext'),'txt-in');}}
+let plTick=null;
+function plTimer(){clearInterval(plTick);const tm=PS.pub.tm,el=$('#tm');if(!tm||!el)return;
+ const show=()=>{const s=tm.end?Math.max(0,Math.round((tm.end-Date.now())/1000)):tm.left;el.textContent=fmt(s);};show();if(tm.end)plTick=setInterval(show,500);}
+function renderPlayer(){renderPlayer0();plCap();keepAwake(!!PS.joined&&!PS.kicked&&PS.pub.phase!=='end');
  const k=[PS.joined,PS.kicked,PS.priv.prompt&&PS.priv.prompt.id,PS.pub.phase,PS.pub.night,PS.show,!!PS.priv.info].join('|');
  if(k!==plKey){plKey=k;animIn($('#main'),'pg-in');}else $('#main').classList.remove('pg-in');popTapped();}
 /* the player's view of the village: who is alive, which cards are still in play, who died with what card */
@@ -1128,6 +1149,12 @@ ${PS.err?`<p class="warn">${esc(PS.err)}</p>`:''}<p></p><div class="row" style="
  const ph=PS.pub.phase;
  if(ph==='end'){m.innerHTML=`<div class="card"><h2>${esc(PS.pub.winner||'Fin de la partie')}</h2><p>${esc(PS.pub.text||'')}</p><table><tbody>${(PS.pub.final||[]).map(f=>`<tr><td>${esc(f.n)}</td><td>${esc(f.r)}</td><td class="${f.a?'alive':'mute'}">${f.a?'Survivant':'Mort'}</td></tr>`).join('')}</tbody></table></div>`;return;}
  if(!info){m.innerHTML=`<div class="card reveal"><h2>Bienvenue, ${esc(PS.name)}</h2><p>Tu es dans la salle <b>${esc(PS.code)}</b>. Le maître du jeu va bientôt distribuer les cartes.</p><p class="mute">Garde cette page ouverte.</p></div>`;return;}
+ if(MIRROR.includes(ph)&&PS.pub.screen){
+  const html=PS.pub.screen+`<div class="card" style="text-align:center"><button class="main big" id="hold">${PS.show?'Cacher ma carte':'Voir ma carte'}</button>${PS.show?`<div style="margin-top:18px;text-align:left">${art(info.role,'big')}<h2>${esc(info.rn)}</h2><p>${esc(ROLES[info.role]?.d||'')}</p>${info.mates?`<p class="warn">${esc(info.mates)}</p>`:''}${info.note?`<p class="warn">${esc(info.note)}</p>`:''}</div>`:''}</div>${info.alive?'':'<div class="card"><p class="mute" style="margin:0">Tu es mort : suis la suite en silence, sans rien révéler.</p></div>'}`;
+  /* same screen: leave it alone, so the card animation does not replay */
+  if(m._mir===html&&m._mirEl&&m._mirEl===m.firstElementChild)return plTimer();m._mir=html;m.innerHTML=html;m._mirEl=m.firstElementChild;
+  $('#hold').onclick=()=>{PS.show=!PS.show;renderPlayer();};plTimer();return;}
+ m._mir='';
  const night=ph==='night';
  m.innerHTML=`<div class="card reveal">
 ${info.alive?`<h2>${night?'La nuit est tombée':'Le village est réveillé'}</h2><p>${night?'Ferme les yeux. Quand ton rôle est appelé, ouvre-les et regarde ton téléphone.':'Écoute le maître du jeu et débats avec les autres.'}</p>`:`<h2>Tu es mort</h2><p>Tu peux suivre la suite en silence, sans rien révéler.</p>`}
@@ -1650,7 +1677,7 @@ playbackSession();document.addEventListener('pointerdown',playbackSession,{captu
 /* ---------- boot ---------- */
 function start(data){
  setTimeout(()=>{const sp=$('#splash');if(sp){sp.classList.add('out');setTimeout(()=>sp.remove(),700);}},window.LG_FAST?0:1300);
- if(IS_PLAYER){mc.classList.add('hide');PS.name=localStorage.getItem('lg-name')||'';
+ if(IS_PLAYER){document.body.classList.add('player');mc.classList.add('hide');PS.name=localStorage.getItem('lg-name')||'';
   let last=null;try{last=JSON.parse(localStorage.getItem('lg-room')||'null');}catch(e){}
   const fresh6h=last&&Date.now()-last.t<6*3600e3;
   if(fresh6h&&!PS.code)PS.code=last.code;
