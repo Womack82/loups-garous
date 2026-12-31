@@ -845,7 +845,10 @@ async function resumeGame(){const g=loadSave();if(!g)return;
  else{render();scrollTo(0,0);if(S.phase==='elim')sayElim();else if(S.lastText)say(S.lastText);}}
 /* public screens shown on every player's phone too (without the narrator's buttons) */
 const MIRROR=['intro','dawn','elim','debate','vote','hunter','servante'];
-function mirrorHTML(){const c=$('#main').cloneNode(true);
+function mirrorHTML(){return strip($('#main').cloneNode(true));}
+/* every eliminated player's page, so each phone can browse them on its own */
+function mirrorElims(){const k=[S.elimI,elimKey];const out=S.elimQ.map((_,i)=>{S.elimI=i;elimKey='';const d=document.createElement('div');d.innerHTML=V.elim();return strip(d);});[S.elimI,elimKey]=k;return out;}
+function strip(c){
  /* the card of the eliminated player sits in a button on the narrator's phone: keep it as a picture */
  c.querySelectorAll('button.escene').forEach(b=>{const d=document.createElement('div');d.className=b.className;d.innerHTML=b.innerHTML;b.replaceWith(d);});
  c.querySelectorAll('button,input,select,label,[data-a],.undo').forEach(e=>e.remove());
@@ -869,7 +872,7 @@ function render(){
  if(S.phase==='setup'&&!CUR)bindSetup();
  if(S.mode==='mj'&&!['setup','deal'].includes(S.phase))$('#main').insertAdjacentHTML('beforeend',`<div class="card"><button data-a="mjroles">${S.showRoles?'Cacher les rôles':'Voir les rôles de tous (maître du jeu)'}</button>${S.showRoles?`<table style="margin-top:10px"><tbody>${S.players.map(p=>`<tr><td>${esc(p.name)}${S.lovers.includes(p.id)?' ♥':''}${S.charmed.includes(p.id)?' (charmé)':''}</td><td class="${isWolf(p)?'loups':''}">${esc(rname(p))}${p.infected?' (infecté)':''}</td><td class="${p.alive?'alive':'mute'}">${p.alive?'En vie':'Mort'}</td></tr>`).join('')}</tbody></table>`:''}</div>`);
  if(S.step==='lobby'&&S.phase==='setup')drawQR();
- if(S.mode==='online'&&!(CUR&&!CUR.hidden))S.screen=MIRROR.includes(S.phase)?mirrorHTML():'';
+ if(S.mode==='online'&&!(CUR&&!CUR.hidden)){S.screen=MIRROR.includes(S.phase)?mirrorHTML():'';S.elims=S.phase==='elim'?mirrorElims():null;}
  syncNet();
  keepAwake(S.phase!=='setup');syncDup();
  if(!IS_PLAYER){if(S.phase==='end')dropSave();else if(SAVE_PH.includes(S.phase)&&!S._loading&&!CUR)saveGame('screen');}
@@ -1095,7 +1098,7 @@ function syncNet(){
   /* cards still in play: every card whose owner has not been revealed (the deck itself is public) */
   left:(()=>{const c={};S.players.filter(p=>p.alive||p.hidden).forEach(p=>{c[p.role]=(c[p.role]||0)+1;});const o={loups:0,village:1,solo:2};
    return Object.entries(c).map(([k,n])=>({k,n})).sort((a,b)=>(o[ROLES[a.k]?.camp]??3)-(o[ROLES[b.k]?.camp]??3)||b.n-a.n);})(),
-  screen:S.screen||'',cap:S.mode==='online'&&S.phase!=='setup'?S.lastText||'':'',
+  screen:S.screen||'',elims:S.phase==='elim'&&S.elims?{pages:S.elims,at:S.elimI,key:S.night+'-'+S.elimQ.join('.')}:null,cap:S.mode==='online'&&S.phase!=='setup'?S.lastText||'':'',
   tm:S.phase==='debate'?(S.running?{end:Date.now()+S.left*1000}:{left:S.left}):null,
   winner:S.phase==='end'?WIN[S.winner][0]:'',text:S.phase==='end'?S.endText||'':'',
   final:S.phase==='end'?S.players.map(p=>({n:p.name,r:rname(p),a:p.alive})):null};
@@ -1150,10 +1153,19 @@ ${PS.err?`<p class="warn">${esc(PS.err)}</p>`:''}<p></p><div class="row" style="
  if(ph==='end'){m.innerHTML=`<div class="card"><h2>${esc(PS.pub.winner||'Fin de la partie')}</h2><p>${esc(PS.pub.text||'')}</p><table><tbody>${(PS.pub.final||[]).map(f=>`<tr><td>${esc(f.n)}</td><td>${esc(f.r)}</td><td class="${f.a?'alive':'mute'}">${f.a?'Survivant':'Mort'}</td></tr>`).join('')}</tbody></table></div>`;return;}
  if(!info){m.innerHTML=`<div class="card reveal"><h2>Bienvenue, ${esc(PS.name)}</h2><p>Tu es dans la salle <b>${esc(PS.code)}</b>. Le maître du jeu va bientôt distribuer les cartes.</p><p class="mute">Garde cette page ouverte.</p></div>`;return;}
  if(MIRROR.includes(ph)&&PS.pub.screen){
-  const html=PS.pub.screen+`<div class="card" style="text-align:center"><button class="main big" id="hold">${PS.show?'Cacher ma carte':'Voir ma carte'}</button>${PS.show?`<div style="margin-top:18px;text-align:left">${art(info.role,'big')}<h2>${esc(info.rn)}</h2><p>${esc(ROLES[info.role]?.d||'')}</p>${info.mates?`<p class="warn">${esc(info.mates)}</p>`:''}${info.note?`<p class="warn">${esc(info.note)}</p>`:''}</div>`:''}</div>${info.alive?'':'<div class="card"><p class="mute" style="margin:0">Tu es mort : suis la suite en silence, sans rien révéler.</p></div>'}`;
+  /* eliminations: the player browses the pages himself; the narrator alone moves the game on */
+  let scr=PS.pub.screen;const E=PS.pub.elims;
+  if(ph==='elim'&&E&&E.pages&&E.pages.length){
+   if(PS.eKey!==E.key){PS.eKey=E.key;PS.eAt=null;}
+   const at=Math.min(E.pages.length-1,Math.max(0,PS.eAt??E.at));scr=E.pages[at];
+   if(E.pages.length>1)scr+=`<div class="row enav" style="justify-content:center;margin:-4px 0 14px"><button id="eprev"${at?'':' disabled'}>‹ Précédent</button><span class="mute" style="align-self:center;padding:0 10px">${at+1} sur ${E.pages.length}</span><button id="enext"${at<E.pages.length-1?'':' disabled'}>Suivant ›</button></div>`;
+   PS._eAt=at;}
+  const html=scr+`<div class="card" style="text-align:center"><button class="main big" id="hold">${PS.show?'Cacher ma carte':'Voir ma carte'}</button>${PS.show?`<div style="margin-top:18px;text-align:left">${art(info.role,'big')}<h2>${esc(info.rn)}</h2><p>${esc(ROLES[info.role]?.d||'')}</p>${info.mates?`<p class="warn">${esc(info.mates)}</p>`:''}${info.note?`<p class="warn">${esc(info.note)}</p>`:''}</div>`:''}</div>${info.alive?'':'<div class="card"><p class="mute" style="margin:0">Tu es mort : suis la suite en silence, sans rien révéler.</p></div>'}`;
   /* same screen: leave it alone, so the card animation does not replay */
   if(m._mir===html&&m._mirEl&&m._mirEl===m.firstElementChild)return plTimer();m._mir=html;m.innerHTML=html;m._mirEl=m.firstElementChild;
-  $('#hold').onclick=()=>{PS.show=!PS.show;renderPlayer();};plTimer();return;}
+  $('#hold').onclick=()=>{PS.show=!PS.show;renderPlayer();};
+  const ep=$('#eprev'),en=$('#enext');if(ep)ep.onclick=()=>{PS.eAt=PS._eAt-1;renderPlayer();};if(en)en.onclick=()=>{PS.eAt=PS._eAt+1;renderPlayer();};
+  plTimer();return;}
  m._mir='';
  const night=ph==='night';
  m.innerHTML=`<div class="card reveal">
