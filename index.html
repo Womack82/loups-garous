@@ -100,6 +100,8 @@ body.athome #home{display:none}
 .lang{display:flex;gap:6px}.lang button{min-height:38px;padding:6px 12px;font-size:14px}#cfgsheet .lang button[aria-pressed=true]{background:var(--seer);border-color:var(--seer);color:#161413}
 #scene .title{padding:0 60px}
 #gear:focus-visible,#cfgsheet button:focus-visible{outline:3px solid var(--seer);outline-offset:2px}
+body:has(#hvil:not(:empty)) main{padding-bottom:0}
+#hvil{max-width:var(--maxw,560px);margin:0 auto;padding:0 16px var(--mpb,24px)}#hvil:empty{display:none}
 #cfgsheet{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
 #cfgsheet[hidden],#cfgsheet [hidden]{display:none}
 #cfghome,#cfgend{display:flex;flex-direction:column;gap:12px}#cfghome h2,#cfgend h2,#cfghome p,#cfgend p{margin-bottom:0}#cfghome p,#cfgend p{margin-bottom:6px}#cfghome button,#cfgend button{width:100%;margin:0}
@@ -307,6 +309,7 @@ body.isnight .card .mute{color:#C8BBA5}
 body.isnight .card button:not(.main){background:#352E29;border-color:#4A4038;color:#EDE3D0}
 body.isnight .card .pick.sel{background:var(--primary);border-color:var(--primary);color:#fff}
 body.isnight .card .art{border-color:#4A4038}
+body.isnight #hvil .card{background:var(--paper);color:var(--ink);border-color:var(--outline)}body.isnight #hvil .card p,body.isnight #hvil .card small{color:#57534E}body.isnight #hvil .card .art{border-color:var(--outline)}
 /* F11 cibles de 44 px */
 .cnt{gap:10px}.card .cnt button{min-height:44px;width:44px}
 #mc #mcrep,#gear{width:44px;height:44px}
@@ -386,6 +389,7 @@ body.player #mcrep,body.player #mcstop,body.player .novoice{display:none!importa
 </header>
 
 <main id="main"></main>
+<div id="hvil"></div>
 
 <div id="undo" hidden role="status"><span></span><button type="button">Annuler</button><i></i></div>
 <div id="mc" class="hide" aria-live="polite"><div class="in">
@@ -993,6 +997,7 @@ function render(){
  $('#sub').textContent=S.phase==='setup'?'Un maître du jeu qui raconte la partie à voix haute':sc().t+' · '+(S.night?`Nuit ${S.night}`:'Avant la première nuit')+` · ${alive().length} en vie`;
  setScene(['dawn','debate','vote','hunter','servante','end'].includes(S.phase));
  $('#main').innerHTML=CUR&&!CUR.hidden?curHTML(CUR):V[S.phase]();
+ {const hv=$('#hvil'),on=!IS_PLAYER&&S.mode==='online'&&!['setup','deal','end'].includes(S.phase)&&S.players.length;const h=on?villageHTML(vilData(),(S.players.find(p=>p.local)||{}).name):'';if(hv._h!==h){hv._h=h;hv.innerHTML=h;}}
  if(ch)animIn($('#main'),'pg-in');else $('#main').classList.remove('pg-in');
  if(oldTtl!==$('#ttl').textContent)animIn($('#scene .title'),'ttl-in');
  popTapped();
@@ -1227,21 +1232,25 @@ function drawQR(){
 }
 /* what each phone may see: its own card, and the public state */
 let lastPriv={},lastPub='';
+/* while the dawn story is told, the players who died stay « alive » on the phones: they learn it with everyone else */
+const untold=p=>S.phase==='dawn'&&(S.dawnDead||[]).includes(p.id);const liveP=p=>p.alive||untold(p);
+function vilData(){return {
+  alive:S.players.filter(liveP).map(p=>p.name),
+  dead:S.players.filter(p=>!liveP(p)).map(p=>({n:p.name,r:shown(p),k:p.hidden&&S.phase!=='end'?'':p.role})),
+  /* cards still in play: every card whose owner has not been revealed (the deck itself is public) */
+  left:(()=>{const c={};S.players.filter(p=>liveP(p)||p.hidden).forEach(p=>{c[p.role]=(c[p.role]||0)+1;});const o={loups:0,village:1,solo:2};
+   return Object.entries(c).map(([k,n])=>({k,n})).sort((a,b)=>(o[ROLES[a.k]?.camp]??3)-(o[ROLES[b.k]?.camp]??3)||b.n-a.n);})()};}
 function syncNet(){
  if(S.mode!=='online'||!NET.db||IS_PLAYER)return;
  if(S.players.length&&S.phase!=='setup'){
   S.players.forEach(p=>{if(p.local)return;
-   const d={name:p.name,role:p.role,rn:rname(p),camp:campOf(p),alive:p.alive,mates:matesText(p),
+   const d={name:p.name,role:p.role,rn:rname(p),camp:campOf(p),alive:liveP(p),mates:matesText(p),
     note:(p.infected?'Tu as été infecté : tu joues désormais avec les loups. ':'')+(p.role==='enfant'&&p.turned?'Ton modèle est mort : tu es devenu loup-garou. ':'')+(p.role==='chienloup'?(p.turned?'Tu as rejoint la meute des loups. ':'Tu es resté fidèle au village. '):'')+(S.lovers.includes(p.id)?`Tu es amoureux de ${P(S.lovers.find(x=>x!==p.id)).name}. `:'')+(S.charmed.includes(p.id)?'Tu es envoûté par la flûte. ':'')};
    const j=JSON.stringify(d);if(lastPriv[p.uid]!==j){lastPriv[p.uid]=j;NET.setPriv(p.uid,d);}
   });
  }
  const pub={phase:S.phase,night:S.night,village:S.village||'',scen:S.players.length?sc().t:'',
-  alive:S.players.filter(p=>p.alive).map(p=>p.name),
-  dead:S.players.filter(p=>!p.alive).map(p=>({n:p.name,r:shown(p),k:p.hidden&&S.phase!=='end'?'':p.role})),
-  /* cards still in play: every card whose owner has not been revealed (the deck itself is public) */
-  left:(()=>{const c={};S.players.filter(p=>p.alive||p.hidden).forEach(p=>{c[p.role]=(c[p.role]||0)+1;});const o={loups:0,village:1,solo:2};
-   return Object.entries(c).map(([k,n])=>({k,n})).sort((a,b)=>(o[ROLES[a.k]?.camp]??3)-(o[ROLES[b.k]?.camp]??3)||b.n-a.n);})(),
+  ...vilData(),
   screen:S.screen||'',elims:S.phase==='elim'&&S.elims?{pages:S.elims,at:S.elimI,key:S.night+'-'+S.elimQ.join('.')}:null,cap:S.mode==='online'&&S.phase!=='setup'?S.lastText||'':'',
   tm:S.phase==='debate'?(S.running?{end:Date.now()+S.left*1000}:{left:S.left}):null,
   winner:S.phase==='end'?WIN[S.winner][0]:'',text:S.phase==='end'?S.endText||'':'',
@@ -1262,12 +1271,12 @@ function renderPlayer(){renderPlayer0();plCap();keepAwake(!!PS.joined&&!PS.kicke
  const k=[PS.joined,PS.kicked,PS.priv.prompt&&PS.priv.prompt.id,PS.pub.phase,PS.pub.night,PS.show,!!PS.priv.info].join('|');
  if(k!==plKey){plKey=k;animIn($('#main'),'pg-in');}else $('#main').classList.remove('pg-in');popTapped();}
 /* the player's view of the village: who is alive, which cards are still in play, who died with what card */
-function villageHTML(){
- const al=PS.pub.alive||[],dead=PS.pub.dead||[],left=PS.pub.left||[];const pl=(n,w)=>n+' '+w+(n>1?'s':'');
+function villageHTML(d=PS.pub,me=PS.name){
+ const al=d.alive||[],dead=d.dead||[],left=d.left||[];const pl=(n,w)=>n+' '+w+(n>1?'s':'');
  const TAG={loups:['l','Loups'],village:['v','Village'],solo:['s','Solitaire']};
  return `<div class="card vil">
 <div class="sec"><div class="st"><h3>En vie</h3><span>${pl(al.length,'joueur')}</span></div>
-<div class="alive">${al.map(n=>`<i${n===PS.name?' class="me"':''}>${esc(n)}${n===PS.name?' (toi)':''}</i>`).join('')}</div></div>
+<div class="alive">${al.map(n=>`<i${n===me?' class="me"':''}>${esc(n)}${n===me?' (toi)':''}</i>`).join('')}</div></div>
 ${left.length?`<div class="sec"><div class="st"><h3>Rôles encore en jeu</h3><span>${pl(left.reduce((a,x)=>a+x.n,0),'carte')}</span></div><div class="rl">${left.map(x=>{const R=ROLES[x.k];if(!R)return '';const t=TAG[R.camp]||TAG.solo;
   return `<div class="r">${art(x.k)}<div><b>${esc(R.n)}${x.n>1?`<em>×${x.n}</em>`:''}<span class="tag ${t[0]}">${t[1]}</span></b><small>${esc(R.s||'')}</small></div></div>`;}).join('')}</div></div>`:''}
 ${dead.length?`<div class="sec"><div class="st"><h3>Morts</h3><span>${pl(dead.length,'joueur')}</span></div><div class="dead">${dead.map(d=>`<div class="d"><div class="ph"><img src="${d.k&&IMG(d.k)?IMG(d.k):'img/dos.jpg'}" alt="" loading="lazy"></div><b>${esc(d.n)}</b><small>${esc(d.k?d.r:'Rôle secret')}</small></div>`).join('')}</div></div>`:''}
@@ -1533,7 +1542,7 @@ function isDummy(s){
 const NH=()=>S.mode==='centre'||S.mode==='mj'?`Nuit ${S.night} · les autres gardent les yeux fermés`:`Nuit ${S.night}`;
 const STEP={
  async voleur(){const v=who('voleur');const both=S.reserve.every(k=>WOLFROLES.includes(k));
-  const r=await ask1(v.id,{kind:'choice',head:NH(),title:'Le voleur',text:`Les deux cartes cachées au centre : ${S.reserve.map(k=>ROLES[k].n).join(' et ')}.`,roles:[...new Set(S.reserve)],note:both?'Deux loups : tu dois en prendre un.':'',buttons:[...S.reserve.map((k,i)=>({v:i,label:'Prendre : '+ROLES[k].n})).filter((b,i)=>S.reserve.indexOf(S.reserve[i])===i),...(both?[]:[{v:-1,label:'Garder ma carte'}])]});
+  const r=await ask1(v.id,{kind:'choice',head:NH(),title:'Le voleur',text:`Les deux cartes cachées au centre : ${S.reserve.map(k=>ROLES[k].n).join(' et ')}.`,roles:[...new Set(S.reserve)],note:'Tu ne peux échanger ta carte que cette nuit, la première : ensuite, tu garderas celle que tu as.'+(both?' Deux loups : tu dois en prendre un.':''),buttons:[...S.reserve.map((k,i)=>({v:i,label:'Prendre : '+ROLES[k].n})).filter((b,i)=>S.reserve.indexOf(S.reserve[i])===i),...(both?[]:[{v:-1,label:'Garder ma carte'}])]});
   if(r>=0){const nr=S.reserve[r];S.reserve[r]='voleur';v.role=nr;if(S.mode!=='online')say('Voici ta nouvelle carte. Retiens-la bien.');await ask1(v.id,{kind:'info',head:'Ta nouvelle carte',card:nr,fx:'vol'+Date.now(),text:matesText(v)});}},
  async cupidon(){const c=who('cupidon');S.lovers=await ask1(c.id,{kind:'pick',head:NH(),title:'Cupidon',text:'Choisis les deux amoureux.',note:'Si l’un des deux meurt, l’autre mourra aussi, de chagrin.',options:opts(alive()),n:2,confirm:'Unir ces deux cœurs'});},
  async amoureux(){
@@ -1738,9 +1747,8 @@ async function onlineVote(second){
  const c={};Object.values(S.votes).forEach(v=>{if(v!=null)c[v]=(c[v]||0)+1;});
  if(S.crow!=null&&P(S.crow).alive&&!second)c[S.crow]=(c[S.crow]||0)+2;
  const ent=Object.entries(c).sort((a,b)=>b[1]-a[1]);
- const tally=ent.map(([k,v])=>`${P(+k).name} : ${v} voix`).join(', ');
- if(!ent.length||(ent[1]&&ent[1][1]===ent[0][1])){await say(`Résultat du vote : ${tally||'aucune voix'}. Égalité !`);return tieVote();}
- await say(`Résultat du vote : ${tally}.`);
+ /* only the outcome is told, not who got how many votes */
+ if(!ent.length||(ent[1]&&ent[1][1]===ent[0][1]))return tieVote();
  lynchStart(+ent[0][0]);
 }
 V.vote=()=>{

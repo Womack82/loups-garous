@@ -794,4 +794,5 @@ window.LG_EN=[["Le vieux prêtre de {v} passait ses nuits dans la bibliothèque 
 ["éliminés","eliminated"],
 ["éliminé","eliminated"],
 ["éliminées","eliminated"],
-["éliminée","eliminated"]];
+["éliminée","eliminated"],
+["Tu ne peux échanger ta carte que cette nuit, la première : ensuite, tu garderas celle que tu as.","You can only swap your card tonight, the first night: after that, you will keep the one you have."]];
