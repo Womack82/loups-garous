@@ -771,13 +771,21 @@ function revealFX(){
 }
 new MutationObserver(revealFX).observe(document.documentElement,{childList:true,subtree:true});
 const SAVE_PH=['deal','intro','dawn','elim','debate','vote'];
-function saveGame(resume){if(IS_PLAYER||S.mode==='online')return;try{localStorage.setItem('lg-game',JSON.stringify({t:Date.now(),resume,S}));}catch(e){}}
+function saveGame(resume){if(IS_PLAYER)return;try{localStorage.setItem('lg-game',JSON.stringify({t:Date.now(),resume,S}));}catch(e){}}
 function dropSave(){try{localStorage.removeItem('lg-game');}catch(e){}}
 function loadSave(){try{const g=JSON.parse(localStorage.getItem('lg-game')||'null');return g&&Date.now()-g.t<12*3600e3&&g.S&&g.S.players&&g.S.players.length?g:null;}catch(e){return null;}}
-function saveLabel(g){const n=g.S.night;return g.resume==='night'?'nuit '+(n+1):['deal','intro'].includes(g.S.phase)||!n?'avant la première nuit':'jour '+n;}
-function resumeGame(){const g=loadSave();if(!g)return;
+function saveLabel(g){const n=g.S.night;return (g.S.mode==='online'?'salle '+g.S.code+', ':'')+(g.resume==='night'?'nuit '+(n+1):['deal','intro'].includes(g.S.phase)||!n?'avant la première nuit':'jour '+n);}
+async function resumeGame(){const g=loadSave();if(!g)return;
+ if(g.S.mode==='online'){/* the narrating phone takes its room back: same Firebase account, same code */
+  S.netErr='';const b=$('[data-a=resume]');if(b){b.disabled=true;b.textContent='Reconnexion à la salle '+g.S.code+'…';}
+  try{await NET.attach(g.S.code);}catch(e){S.netErr='Impossible de reprendre la salle '+g.S.code+' : '+(e&&e.message||e);render();return;}}
  S=Object.assign(fresh(),g.S);TQ={};CUR=null;S.running=false;S._loading=false;if(S.deal)S.deal.shown=false;fxDone='';elimKey='';
+ if(S.mode==='online'){lastPriv={};lastPub='';
+  /* questions left on the phones belong to the lost session: clear them, they are asked again */
+  S.players.forEach(p=>{if(p.uid&&!p.local){NET.setPrompt(p.uid,null);NET.clearAns(p.uid);}});}
  if(g.resume==='night')nightfall();
+ else if(S.mode==='online'&&S.phase==='deal')dealOnline();
+ else if(S.mode==='online'&&S.phase==='vote')toVote(!!S.secondRound);
  else{render();scrollTo(0,0);if(S.phase==='elim')sayElim();else if(S.lastText)say(S.lastText);}}
 function render(){
  const ch=pageChanged(),oldTtl=$('#ttl').textContent;
@@ -798,7 +806,7 @@ function render(){
  if(S.step==='lobby'&&S.phase==='setup')drawQR();
  syncNet();
  keepAwake(S.phase!=='setup');syncDup();
- if(!IS_PLAYER&&S.mode!=='online'){if(S.phase==='end')dropSave();else if(SAVE_PH.includes(S.phase)&&!S._loading&&!CUR)saveGame('screen');}
+ if(!IS_PLAYER){if(S.phase==='end')dropSave();else if(SAVE_PH.includes(S.phase)&&!S._loading&&!CUR)saveGame('screen');}
 }
 const wolfCount=c=>WOLFROLES.reduce((a,k)=>a+(c[k]||0),0);
 
@@ -940,6 +948,15 @@ const NET={db:null,uid:null,code:null,_init:null,
   this.ref('ans').on('child_added',s=>onAnswer(s.key,s.val()));
   this.ref('ans').on('child_changed',s=>onAnswer(s.key,s.val()));
   return this.code;
+ },
+ async attach(code){
+  await this.init();
+  const h=(await this.db.ref(`rooms/${code}/host`).get()).val();
+  if(h!==this.uid)throw new Error(h?'elle est tenue par un autre téléphone.':'elle n’existe plus.');
+  this.code=code;
+  this.ref('players').on('value',s=>{const v=s.val()||{};onRoomPlayers(v);});
+  this.ref('ans').on('child_added',s=>onAnswer(s.key,s.val()));
+  this.ref('ans').on('child_changed',s=>onAnswer(s.key,s.val()));
  },
  setPrompt(uid,pr){if(!this.db)return;this.ref(`priv/${uid}/prompt`).set(pr?JSON.parse(JSON.stringify(pr)):null);},
  setPriv(uid,data){if(!this.db)return;this.ref(`priv/${uid}/info`).set(data);},
