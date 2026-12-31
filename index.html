@@ -132,7 +132,9 @@ body.ingame.host #scene .title{padding:0 60px}
 .lobbyqr{display:flex;flex-direction:column;gap:14px;align-items:center;margin-top:10px;text-align:center}
 #qr{background:var(--paper);padding:10px;border-radius:10px;line-height:0;border:1px solid var(--outline)}#qr:empty{display:none}
 .code{font-family:"DM Sans",system-ui,sans-serif;font-weight:700;font-size:40px;letter-spacing:10px;padding-left:10px;color:var(--primary);line-height:1}
-.lobby{display:grid;gap:6px}.lp{display:flex;gap:6px;align-items:center}.card .lp button{min-width:44px;min-height:40px;padding:6px}
+.lobby{display:grid;gap:6px}
+.lp .grip{flex:none;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;padding:8px 6px 8px 0;font-size:22px;line-height:1;color:#8A8077}
+.lobby .lp{transition:transform .15s;border-radius:10px}.lobby .lp.drag{transition:none;position:relative;z-index:2;background:#FAF5EB;box-shadow:0 8px 20px -8px rgba(0,0,0,.45)}.lobby .lp.drag .grip{cursor:grabbing}.lp{display:flex;gap:6px;align-items:center}.card .lp button{min-width:44px;min-height:40px;padding:6px}
 .nmb{width:24px;text-align:center;color:var(--stone)}
 .chip{display:inline-block;padding:3px 10px;border-radius:99px;background:var(--muted);color:var(--on);font-size:13px;font-weight:700;margin:2px}
 .card .chip{background:var(--pshadow);color:var(--ink);border:1px solid var(--outline)}
@@ -870,6 +872,18 @@ function strip(c){
  c.querySelectorAll('.row').forEach(r=>{if(!r.textContent.trim()&&!r.querySelector('img'))r.remove();});
  c.querySelectorAll('.card').forEach(k=>{if(!k.textContent.trim()&&!k.querySelector('img'))k.remove();});
  return c.innerHTML;}
+/* lobby: drag a player by the ⠿ handle to change the seating order (the ↑ ↓ arrows stay) */
+let DRG=null;
+document.addEventListener('pointerdown',e=>{const g=e.target.closest('.lobby .grip');if(!g||IS_PLAYER)return;
+ const row=g.closest('.lp'),rows=[...document.querySelectorAll('.lobby .lp')],from=rows.indexOf(row);if(from<0)return;
+ const tops=rows.map(r=>r.getBoundingClientRect());DRG={row,rows,from,to:from,y0:e.clientY,mids:tops.map(b=>b.top+b.height/2),step:tops[from].height+6};
+ row.classList.add('drag');try{g.setPointerCapture(e.pointerId);}catch(x){}e.preventDefault();});
+document.addEventListener('pointermove',e=>{if(!DRG)return;const dy=e.clientY-DRG.y0;DRG.row.style.transform=`translateY(${dy}px)`;
+ const y=DRG.mids[DRG.from]+dy;let to=DRG.mids.filter((m,k)=>k!==DRG.from&&m<y).length;DRG.to=to;
+ DRG.rows.forEach((r,k)=>{if(k===DRG.from)return;let t=0;if(DRG.from<to&&k>DRG.from&&k<=to)t=-DRG.step;if(DRG.from>to&&k>=to&&k<DRG.from)t=DRG.step;r.style.transform=t?`translateY(${t}px)`:'';});});
+function dragEnd(){if(!DRG)return;const {from,to,rows}=DRG;DRG=null;rows.forEach(r=>{r.style.transform='';r.classList.remove('drag');});
+ if(to!==from){const u=S.order.splice(from,1)[0];S.order.splice(to,0,u);render();}}
+document.addEventListener('pointerup',dragEnd);document.addEventListener('pointercancel',dragEnd);
 function render(){
  const ch=pageChanged(),oldTtl=$('#ttl').textContent;
  document.body.classList.toggle('ingame',S.phase!=='setup');
@@ -918,7 +932,7 @@ ${FBC?`<p></p>${(()=>{let l=null;try{l=JSON.parse(localStorage.getItem('lg-room'
 </div>
 <div class="card"><h2>Les joueurs (${k})</h2>
 <p class="mute">Rangez-les <b>dans l’ordre où vous êtes assis</b>, dans le sens des aiguilles d’une montre : certains rôles ont besoin de connaître vos voisins.</p>
-${k?`<div class="lobby">${S.order.map((u,i)=>`<div class="lp"><span class="nmb">${i+1}</span><b class="grow">${esc(S.roomPlayers[u]?.name||'?')}${u==='local'?' <span class="mute">(cet appareil)</span>':''}</b>
+${k?`<div class="lobby">${S.order.map((u,i)=>`<div class="lp"><span class="grip" title="Glisser pour déplacer" aria-hidden="true">⠿</span><span class="nmb">${i+1}</span><b class="grow">${esc(S.roomPlayers[u]?.name||'?')}${u==='local'?' <span class="mute">(cet appareil)</span>':''}</b>
 <button data-a="mv" data-i="${i}" data-d="-1" aria-label="Monter"${i?'':' disabled'}>↑</button><button data-a="mv" data-i="${i}" data-d="1" aria-label="Descendre"${i<k-1?'':' disabled'}>↓</button><button data-a="kick" data-u="${esc(u)}" aria-label="Retirer">✕</button></div>`).join('')}</div>`:'<p><span class="think"></span>En attente des joueurs…</p>'}
 ${S.hostPlays?'':`<div class="row" style="margin-top:14px"><input id="hostname" placeholder="Votre prénom" maxlength="24" autocomplete="off" style="flex:1;min-width:150px" value="${esc(S.hostName||'')}"><button data-a="hostplays">Je joue aussi sur cet appareil</button></div>
 ${S.netErr?`<p class="warn" role="alert">${esc(S.netErr)}</p>`:''}
@@ -1676,7 +1690,7 @@ document.addEventListener('click',async e=>{
   S.step=v;render();window.scrollTo(0,0);if(v===2)setTimeout(()=>$('#name0')?.focus(),50);}
  else if(a==='mv'){const i=+b.dataset.i,d=+b.dataset.d,j=i+d;if(j>=0&&j<S.order.length){[S.order[i],S.order[j]]=[S.order[j],S.order[i]];render();}}
  else if(a==='kick'){const u=b.dataset.u;if(u==='local'){S.hostPlays=false;}else NET.kick(u);S.order=S.order.filter(x=>x!==u);render();}
- else if(a==='hostplays'){const n=($('#hostname')?.value||'').trim();if(!n)return;if(Object.values(S.roomPlayers).some(r=>nkey(r&&r.name)===nkey(n))){S.netErr=`« ${n} » est déjà pris par un joueur. Ajoutez une initiale.`;render();return;}S.netErr='';S.hostPlays=true;S.hostName=n;S.roomPlayers.local={name:n};if(!S.order.includes('local'))S.order.push('local');render();}
+ else if(a==='hostplays'){const n=($('#hostname')?.value||'').trim();if(!n)return;if(Object.values(S.roomPlayers).some(r=>nkey(r&&r.name)===nkey(n))){S.netErr=`« ${n} » est déjà pris par un joueur. Ajoutez une initiale.`;render();return;}S.netErr='';S.hostPlays=true;S.hostName=n;S.roomPlayers.local={name:n};if(!S.order.includes('local'))S.order.unshift('local');render();}
  else if(a==='show'){S.deal.shown=true;render();say('Retiens bien ta carte, puis cache-la.');}
  else if(a==='hide'){fxDone='';S.deal.shown=false;S.deal.i++;
   if(S.deal.i>=S.players.length)startIntro();
