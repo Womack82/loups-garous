@@ -22,10 +22,11 @@ iframe{width:390px;height:844px;border:0;transform:scale(var(--z));transform-ori
 </style></head><body>
 <header>
  <h1>Grille de test</h1>
- <label>Joueurs <input type="number" id="n" min="5" max="18" value="11"></label>
+ <label>Code de la salle <input id="code" maxlength="4" autocomplete="off" placeholder="ABCD" style="width:92px;padding:6px 8px;border-radius:8px;border:1px solid #5A534C;background:#161413;color:#F3E9D6;font:700 18px system-ui;letter-spacing:3px;text-transform:uppercase;text-align:center"></label>
+ <label>Joueurs <input type="number" id="n" min="1" max="18" value="10"></label>
  <label>Taille <input type="range" id="z" min="0.35" max="1" step="0.05" value="0.6"></label>
- <button id="go">Lancer</button>
- <span id="hint">Appuie sur « Lancer », puis dans le téléphone « Narrateur » choisis « Chacun son téléphone ». Les joueurs rejoignent la salle tout seuls ; tu fais ensuite les actions de chacun dans son écran.</span>
+ <button id="go">Rejoindre la salle</button>
+ <span id="hint">Sur ton téléphone, crée la partie en mode « Chacun son téléphone » : il sera le narrateur, avec la voix. Tape ici le code de la salle et le nombre de joueurs, puis « Rejoindre la salle ». Tu fais ensuite les actions de chaque joueur dans son écran.</span>
 </header>
 <div id="grid"></div>
 <script>
@@ -40,22 +41,20 @@ function phone(label,src,host){
 }
 const wait=(test,ms=60000)=>new Promise((ok,ko)=>{const t0=Date.now();const iv=setInterval(()=>{let v=null;try{v=test();}catch(e){}if(v){clearInterval(iv);ok(v);}else if(Date.now()-t0>ms){clearInterval(iv);ko(new Error('délai dépassé'));}},300);});
 let busy=false;
-document.getElementById('go').onclick=async()=>{
- if(busy)return;busy=true;grid.innerHTML='';
- const n=Math.min(18,Math.max(5,+document.getElementById('n').value||11));
+const qs=new URLSearchParams(location.search).get('salle');if(qs)document.getElementById('code').value=qs.toUpperCase();
+document.getElementById('go').onclick=()=>{
+ if(busy)return;const hint=document.getElementById('hint');
+ const code=document.getElementById('code').value.trim().toUpperCase();
+ if(!/^[A-Z]{4}$/.test(code)){hint.textContent='Il faut le code à 4 lettres affiché sur ton téléphone.';return;}
+ busy=true;grid.innerHTML='';
+ const n=Math.min(18,Math.max(1,+document.getElementById('n').value||10));
  const base=location.pathname.replace(/test\.html$/,'')+'index.html';
- const host=phone('Narrateur',base+'?grille=1',true);
- const hint=document.getElementById('hint');hint.textContent='Dans le téléphone « Narrateur », choisis « Chacun son téléphone » : les joueurs rejoindront la salle dès que le code s’affiche.';
- try{
-  const code=await wait(()=>{const c=host.contentDocument.querySelector('.code');return c&&c.textContent.trim();},600000);
-  hint.textContent='Salle '+code+' : les joueurs arrivent…';
-  for(let i=0;i<n;i++){
-   const name=NAMES[i];const f=phone(name,base+'?grille=1&salle='+encodeURIComponent(code),false);
-   (async()=>{const doc=await wait(()=>{const d=f.contentDocument;return d&&d.querySelector('#jname')&&d.querySelector('#jgo')&&d;});
-    const inp=doc.querySelector('#jname');inp.value=name;inp.dispatchEvent(new Event('input',{bubbles:true}));doc.querySelector('#jgo').click();})().catch(e=>console.warn(name,e));
-  }
-  hint.textContent='Salle '+code+' : '+n+' joueurs. Lance la partie depuis le Narrateur, puis réponds dans l’écran de chaque joueur.';
- }catch(e){hint.textContent='Problème : '+e.message;}
+ for(let i=0;i<n;i++){
+  const name=NAMES[i];const f=phone(name,base+'?grille=1&salle='+encodeURIComponent(code),false);
+  (async()=>{const doc=await wait(()=>{const d=f.contentDocument;return d&&d.querySelector('#jname')&&d.querySelector('#jgo')&&d;});
+   const inp=doc.querySelector('#jname');inp.value=name;inp.dispatchEvent(new Event('input',{bubbles:true}));doc.querySelector('#jgo').click();})().catch(e=>console.warn(name,e));
+ }
+ hint.textContent='Salle '+code+' : '+n+' joueurs rejoignent la partie. Lance-la depuis ton téléphone, puis réponds dans l’écran de chaque joueur. Si un prénom est déjà pris, change-le dans son écran.';
  busy=false;
 };
 </script>
