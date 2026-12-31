@@ -1200,8 +1200,8 @@ function matesText(p){
 }
 async function dealOnline(){
  S.ready={};render();
- say('Chacun découvre sa carte sur son téléphone. Cachez bien votre écran.');
- await Promise.all(S.players.map(p=>askOne(p.id,{kind:'info',head:`${p.name}, voici ta carte`,card:p.role,fx:'card'+Date.now(),text:matesText(p),confirm:'J’ai retenu'}).then(()=>{S.ready[p.id]=true;render();})));
+ say('Chacun va découvrir sa carte sur son téléphone. Cachez bien votre écran, et appuyez seulement quand personne ne peut le voir.');
+ await Promise.all(S.players.map(p=>askOne(p.id,{kind:'info',head:p.name,title:'Ta carte est prête',text:'Tiens ton téléphone contre toi et vérifie que personne ne voit ton écran, puis appuie pour découvrir ta carte.',confirm:'Montrer ma carte'}).then(()=>askOne(p.id,{kind:'info',head:`${p.name}, voici ta carte`,card:p.role,fx:'card'+Date.now(),text:matesText(p),confirm:'J’ai retenu'})).then(()=>{S.ready[p.id]=true;render();})));
  startIntro();
 }
 async function startIntro(){
