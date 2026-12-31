@@ -290,6 +290,33 @@ body:not(.ingame) .row:has(> button.main):has(> button:not(.main)){align-items:s
 .card .cnt button{flex:none;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:20px;line-height:1}
 .cnt output{flex:none;width:2.2ch;text-align:center;font-variant-numeric:tabular-nums;font-weight:700}
 .role>div:not(.cnt),.dk>div{flex:1;min-width:0}
+
+/* écran joueur : le village */
+.vil{padding:18px 16px}
+.vil .st{display:flex;align-items:baseline;justify-content:space-between;margin:2px 0 8px}
+.vil .st h3{margin:0;font:22px/1.1 "Pirata One",serif;color:var(--ink)}
+.vil .st span{font-size:13px;font-weight:700;color:#57534E}
+.vil .sec+.sec{margin-top:18px;padding-top:16px;border-top:1px solid #E2D9C9}
+.vil .alive{display:flex;flex-wrap:wrap;gap:6px}
+.vil .alive i{font-style:normal;padding:5px 11px;border-radius:99px;background:#EFE7D8;border:1px solid #DDD2BF;font-size:14px;font-weight:700;color:#1C1917}
+.vil .alive i.me{background:#1C1917;color:#F3E9D6;border-color:#1C1917}
+.vil .rl{display:flex;flex-direction:column;gap:10px}
+.vil .r{display:flex;gap:12px;align-items:center}
+.vil .r .art{width:46px;height:46px;border-radius:9px}
+.vil .r>div{flex:1;min-width:0}
+.vil .r b{display:block;font-size:15px;color:#1C1917}
+.vil .r b em{font-style:normal;color:#9A4A2E;margin-left:4px}
+.vil .r small{display:block;font-size:13px;line-height:1.35;color:#57534E}
+.vil .tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:4px;margin-left:6px;vertical-align:2px}
+.vil .tag.l{background:#F3DDD3;color:#8E2F17}.vil .tag.v{background:#E3E8DA;color:#3E5A2E}.vil .tag.s{background:#ECE3F3;color:#5B3A7A}
+.vil .dead{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.vil .d{text-align:center;min-width:0}
+.vil .d .ph{position:relative;border-radius:9px;overflow:hidden;aspect-ratio:1;border:1px solid #CFC3AE}
+.vil .d .ph img{width:100%;height:100%;object-fit:cover;filter:grayscale(.85) brightness(.8);display:block}
+.vil .d .ph::after{content:"✝";position:absolute;right:6px;top:3px;color:#F3E9D6;font-size:16px;text-shadow:0 1px 3px #000}
+.vil .d b{display:block;margin-top:5px;font-size:14px;color:#1C1917;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vil .d small{display:block;font-size:12px;color:#57534E;line-height:1.25}
+body.isnight .vil .st h3,body.isnight .vil .r b,body.isnight .vil .d b{color:var(--ink)}
 </style>
 </head>
 <body class="night">
@@ -1051,7 +1078,10 @@ function syncNet(){
  }
  const pub={phase:S.phase,night:S.night,village:S.village||'',scen:S.players.length?sc().t:'',
   alive:S.players.filter(p=>p.alive).map(p=>p.name),
-  dead:S.players.filter(p=>!p.alive).map(p=>({n:p.name,r:shown(p)})),
+  dead:S.players.filter(p=>!p.alive).map(p=>({n:p.name,r:shown(p),k:p.hidden&&S.phase!=='end'?'':p.role})),
+  /* cards still in play: every card whose owner has not been revealed (the deck itself is public) */
+  left:(()=>{const c={};S.players.filter(p=>p.alive||p.hidden).forEach(p=>{c[p.role]=(c[p.role]||0)+1;});const o={loups:0,village:1,solo:2};
+   return Object.entries(c).map(([k,n])=>({k,n})).sort((a,b)=>(o[ROLES[a.k]?.camp]??3)-(o[ROLES[b.k]?.camp]??3)||b.n-a.n);})(),
   winner:S.phase==='end'?WIN[S.winner][0]:'',text:S.phase==='end'?S.endText||'':'',
   final:S.phase==='end'?S.players.map(p=>({n:p.name,r:rname(p),a:p.alive})):null};
  const j=JSON.stringify(pub);if(j!==lastPub){lastPub=j;NET.setPub(pub);}
@@ -1063,6 +1093,18 @@ let plKey='';
 function renderPlayer(){renderPlayer0();keepAwake(!!PS.joined&&!PS.kicked&&PS.pub.phase!=='end');
  const k=[PS.joined,PS.kicked,PS.priv.prompt&&PS.priv.prompt.id,PS.pub.phase,PS.pub.night,PS.show,!!PS.priv.info].join('|');
  if(k!==plKey){plKey=k;animIn($('#main'),'pg-in');}else $('#main').classList.remove('pg-in');popTapped();}
+/* the player's view of the village: who is alive, which cards are still in play, who died with what card */
+function villageHTML(){
+ const al=PS.pub.alive||[],dead=PS.pub.dead||[],left=PS.pub.left||[];const pl=(n,w)=>n+' '+w+(n>1?'s':'');
+ const TAG={loups:['l','Loups'],village:['v','Village'],solo:['s','Solitaire']};
+ return `<div class="card vil">
+<div class="sec"><div class="st"><h3>En vie</h3><span>${pl(al.length,'joueur')}</span></div>
+<div class="alive">${al.map(n=>`<i${n===PS.name?' class="me"':''}>${esc(n)}${n===PS.name?' (toi)':''}</i>`).join('')}</div></div>
+${left.length?`<div class="sec"><div class="st"><h3>Rôles encore en jeu</h3><span>${pl(left.reduce((a,x)=>a+x.n,0),'carte')}</span></div><div class="rl">${left.map(x=>{const R=ROLES[x.k];if(!R)return '';const t=TAG[R.camp]||TAG.solo;
+  return `<div class="r">${art(x.k)}<div><b>${esc(R.n)}${x.n>1?`<em>×${x.n}</em>`:''}<span class="tag ${t[0]}">${t[1]}</span></b><small>${esc(R.s||'')}</small></div></div>`;}).join('')}</div></div>`:''}
+${dead.length?`<div class="sec"><div class="st"><h3>Morts</h3><span>${pl(dead.length,'joueur')}</span></div><div class="dead">${dead.map(d=>`<div class="d"><div class="ph"><img src="${d.k&&IMG(d.k)?IMG(d.k):'img/dos.jpg'}" alt="" loading="lazy"></div><b>${esc(d.n)}</b><small>${esc(d.k?d.r:'Rôle secret')}</small></div>`).join('')}</div></div>`:''}
+</div>`;
+}
 function renderPlayer0(){
  document.body.classList.add('ingame');
  $('#ttl').textContent=PS.pub.village||'Loups-garous';
@@ -1089,10 +1131,10 @@ ${PS.err?`<p class="warn">${esc(PS.err)}</p>`:''}<p></p><div class="row" style="
  const night=ph==='night';
  m.innerHTML=`<div class="card reveal">
 ${info.alive?`<h2>${night?'La nuit est tombée':'Le village est réveillé'}</h2><p>${night?'Ferme les yeux. Quand ton rôle est appelé, ouvre-les et regarde ton téléphone.':'Écoute le maître du jeu et débats avec les autres.'}</p>`:`<h2>Tu es mort</h2><p>Tu peux suivre la suite en silence, sans rien révéler.</p>`}
-<button class="gold" id="hold" style="margin-top:8px">${PS.show?'Cacher ma carte':'Voir ma carte'}</button>
+<div style="text-align:center;margin-top:10px"><button class="main big" id="hold">${PS.show?'Cacher ma carte':'Voir ma carte'}</button></div>
 ${PS.show?`<div style="margin-top:18px">${art(info.role,'big')}<h2>${esc(info.rn)}</h2><p>${esc(ROLES[info.role]?.d||'')}</p>${info.mates?`<p class="warn">${esc(info.mates)}</p>`:''}${info.note?`<p class="warn">${esc(info.note)}</p>`:''}</div>`:''}
 </div>
-<div class="card"><p class="plbl" style="margin-top:0">En vie</p><div class="plist">${(PS.pub.alive||[]).map(n=>`<span class="chip">${esc(n)}</span>`).join('')}</div>${(PS.pub.dead||[]).length?`<p class="plbl">Morts</p><div class="plist">${PS.pub.dead.map(d=>`<span class="chip" style="grid-column:1/-1">${esc(d.n)} · ${esc(d.r)}</span>`).join('')}</div>`:''}</div>`;
+${villageHTML()}`;
  $('#hold').onclick=()=>{PS.show=!PS.show;renderPlayer();};
 }
 document.addEventListener('click',e=>{if(IS_PLAYER)promptClick(e,PS.cur,renderPlayer);});
