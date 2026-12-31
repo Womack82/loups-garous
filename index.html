@@ -133,6 +133,7 @@ body.ingame.host #scene .title{padding:0 60px}
 #qr{background:var(--paper);padding:10px;border-radius:10px;line-height:0;border:1px solid var(--outline)}#qr:empty{display:none}
 .code{font-family:"DM Sans",system-ui,sans-serif;font-weight:700;font-size:40px;letter-spacing:10px;padding-left:10px;color:var(--primary);line-height:1}
 .pick .pkw{display:block;font-size:12px;font-weight:600;color:var(--blood,#B23A1E);margin-top:3px}.pick.sel .pkw{color:#FAF5EB;opacity:.9}
+#mcnext{flex-basis:100%;order:5;margin-top:10px;min-height:50px;font-size:17px}#mcnext[hidden]{display:none}body.human #mcrep{display:none}
 .lobby{display:grid;gap:6px}
 .lp .grip{flex:none;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;padding:8px 6px 8px 0;font-size:22px;line-height:1;color:#8A8077}
 .lobby .lp{transition:transform .15s;border-radius:10px}.lobby .lp.drag{transition:none;position:relative;z-index:2;background:#FAF5EB;box-shadow:0 8px 20px -8px rgba(0,0,0,.45)}.lobby .lp.drag .grip{cursor:grabbing}.lp{display:flex;gap:6px;align-items:center}.card .lp button{min-width:44px;min-height:40px;padding:6px}
@@ -342,6 +343,7 @@ body.player #mcrep,body.player #mcstop,body.player .novoice{display:none!importa
 <div id="mc" class="hide" aria-live="polite"><div class="in">
 <div class="who">Le maître du jeu<span class="wave"><i></i><i></i><i></i></span></div>
 <p id="mctext"></p>
+<button id="mcnext" class="gold" hidden>Texte suivant ›</button>
 <button id="mcrep" aria-label="Réécouter" title="Réécouter"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg></button>
 </div></div>
 <div id="cfgsheet" hidden><div class="sh" role="dialog" aria-modal="true" aria-labelledby="cfgttl">
@@ -518,7 +520,10 @@ function gNote(){const m=/403|denied|PERMISSION/i.test(S.gErr||'')?'Google refus
  let n=$('#gnote');if(!n){n=document.createElement('p');n.id='gnote';n.style.cssText='flex-basis:100%;order:4;margin:4px 0 0;font-size:12px;color:#C9A66B';$('#mc .in').appendChild(n);}n.textContent=m+' : voix du téléphone utilisée.';}
 async function say(text){
  cap(text);hush();
- if(S.human&&S.mode==='online'){speakState(true);await new Promise(res=>{const fin=()=>{clearTimeout(t);if(sayWake===fin)sayWake=null;res();};const t=setTimeout(fin,window.LG_FAST?300:Math.max(2500,text.length*70));sayWake=fin;});if(!sayWake)speakState(false);return;}
+ if(S.human&&S.mode==='online'){/* the human narrator reads the text aloud, then taps « Texte suivant » */
+  const nb=$('#mcnext');nb.hidden=false;mc.classList.remove('hide');
+  await new Promise(res=>{const fin=()=>{clearTimeout(t);if(sayWake===fin)sayWake=null;nb.hidden=true;res();};const t=window.LG_FAST&&!window.LG_TAP?setTimeout(fin,300):0;sayWake=fin;nb.onclick=()=>{nb.hidden=true;hush();};});
+  return;}
  if(!S.cfg.audio||S.mode==='mj'||window.LG_MUTE)return;
  const v=S.cfg.voice||'';
  if(gOn()&&(v.startsWith('g:')||!v)){try{return await speakGoogle(text,v.slice(2)||GDEF);}catch(e0){let e=e0;
@@ -908,7 +913,7 @@ function render(){
  popTapped();
  if(S.phase==='setup'&&!CUR)bindSetup();
  {const w=$('#mc .who');if(w&&w.firstChild)w.firstChild.nodeValue=S.human&&S.mode==='online'?'À lire à voix haute':'Le maître du jeu';document.body.classList.toggle('human',!!(S.human&&S.mode==='online'));}
- if((S.mode==='mj'||S.human&&S.mode==='online')&&!['setup','deal'].includes(S.phase))$('#main').insertAdjacentHTML('beforeend',`<div class="card"><button data-a="mjroles">${S.showRoles?'Cacher les rôles':'Voir les rôles de tous (maître du jeu)'}</button>${S.showRoles?`<table style="margin-top:10px"><tbody>${S.players.map(p=>`<tr><td>${esc(p.name)}${S.lovers.includes(p.id)?' ♥':''}${S.charmed.includes(p.id)?' (charmé)':''}</td><td class="${isWolf(p)?'loups':''}">${esc(rname(p))}${p.infected?' (infecté)':''}</td><td class="${p.alive?'alive':'mute'}">${p.alive?'En vie':'Mort'}</td></tr>`).join('')}</tbody></table>`:''}</div>`);
+ if(S.mode==='mj'&&!['setup','deal'].includes(S.phase))$('#main').insertAdjacentHTML('beforeend',`<div class="card"><button data-a="mjroles">${S.showRoles?'Cacher les rôles':'Voir les rôles de tous (maître du jeu)'}</button>${S.showRoles?`<table style="margin-top:10px"><tbody>${S.players.map(p=>`<tr><td>${esc(p.name)}${S.lovers.includes(p.id)?' ♥':''}${S.charmed.includes(p.id)?' (charmé)':''}</td><td class="${isWolf(p)?'loups':''}">${esc(rname(p))}${p.infected?' (infecté)':''}</td><td class="${p.alive?'alive':'mute'}">${p.alive?'En vie':'Mort'}</td></tr>`).join('')}</tbody></table>`:''}</div>`);
  if(S.step==='lobby'&&S.phase==='setup')drawQR();
  if(S.mode==='online'){
   /* while the narrating phone shows its owner's own question, the others still get the live public page (vote count…) */
@@ -939,7 +944,7 @@ ${/[?&]essai=1/.test(location.search)?`<details class="trial"><summary>Essai</su
 <p>Dans les deux cas, chaque joueur répond sur son propre téléphone.</p>
 <div class="modes">
 <button class="mode" data-a="mode" data-v="online"><b>Le conteur IA</b><span>Ce téléphone raconte l’histoire à voix haute et mène la partie. Vous pouvez aussi jouer dessus.</span><em>Recommandé</em></button>
-<button class="mode" data-a="mode" data-v="online" data-h="1"><b>Un conteur humain</b><span>Une personne ne joue pas : elle lit à voix haute les textes qui s’affichent sur ce téléphone et voit les rôles de tous.</span></button>
+<button class="mode" data-a="mode" data-v="online" data-h="1"><b>Un conteur humain</b><span>La personne qui tient ce téléphone lit à voix haute les textes qui s’affichent, et passe au texte suivant quand elle a fini. Elle peut aussi jouer.</span></button>
 </div></div>`;
  if(S.step==='lobby'){const k=S.order.length;return `<div class="card reveal">
 <h2>Salle ${esc(S.code)}</h2>
@@ -950,7 +955,7 @@ ${/[?&]essai=1/.test(location.search)?`<details class="trial"><summary>Essai</su
 <p class="mute">Rangez-les <b>dans l’ordre où vous êtes assis</b>, dans le sens des aiguilles d’une montre : certains rôles ont besoin de connaître vos voisins.</p>
 ${k?`<div class="lobby">${S.order.map((u,i)=>`<div class="lp"><span class="grip" title="Glisser pour déplacer" aria-hidden="true">⠿</span><span class="nmb">${i+1}</span><b class="grow">${esc(S.roomPlayers[u]?.name||'?')}${u==='local'?' <span class="mute">(cet appareil)</span>':''}</b>
 <button data-a="mv" data-i="${i}" data-d="-1" aria-label="Monter"${i?'':' disabled'}>↑</button><button data-a="mv" data-i="${i}" data-d="1" aria-label="Descendre"${i<k-1?'':' disabled'}>↓</button><button data-a="kick" data-u="${esc(u)}" aria-label="Retirer">✕</button></div>`).join('')}</div>`:'<p><span class="think"></span>En attente des joueurs…</p>'}
-${S.hostPlays||S.human?'':`<div class="row" style="margin-top:14px"><input id="hostname" placeholder="Votre prénom" maxlength="24" autocomplete="off" style="flex:1;min-width:150px" value="${esc(S.hostName||'')}"><button data-a="hostplays">Je joue aussi sur cet appareil</button></div>
+${S.hostPlays?'':`<div class="row" style="margin-top:14px"><input id="hostname" placeholder="Votre prénom" maxlength="24" autocomplete="off" style="flex:1;min-width:150px" value="${esc(S.hostName||'')}"><button data-a="hostplays">Je joue aussi sur cet appareil</button></div>
 ${S.netErr?`<p class="warn" role="alert">${esc(S.netErr)}</p>`:''}
 <p class="mute" style="margin-top:6px">Pas besoin d’un téléphone en plus pour le maître du jeu : ses questions s’afficheront ici derrière un écran de garde, à prendre en main discrètement.</p>`}
 ${(()=>{const d=dupNames(S.order.map(u=>S.roomPlayers[u]?.name));return d.size?`<p class="warn" role="alert">Deux joueurs ont le même prénom (${esc(S.order.map(u=>S.roomPlayers[u]?.name).find(n=>d.has(nkey(n))))}). Retirez-en un avec ✕ : il pourra revenir avec une initiale en plus.</p>`:''})()}
