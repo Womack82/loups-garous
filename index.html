@@ -420,7 +420,9 @@ const GDEF='Charon';
 const gCache=new Map();let gSrc=null,gFails=0,gRateOK=true;
 function actx(){return amb.ctx||(amb.ctx=new (window.AudioContext||window.webkitAudioContext)());}
 /* phones only allow sound that a touch has unlocked */
-document.addEventListener('pointerdown',()=>{try{const c=actx();if(c.state!=='running')c.resume();}catch(e){}},{capture:true});
+let synthOK=false;
+document.addEventListener('pointerdown',()=>{try{const c=actx();if(c.state!=='running')c.resume();}catch(e){}
+ if(!synthOK&&'speechSynthesis' in window){synthOK=true;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);}catch(e){}}},{capture:true});
 const gOn=()=>!!GKEY&&gFails<2;
 function gChunks(t,max=1200){if(t.length<=max)return [t];const out=[];let cur='';for(const s of t.match(/[^.!?…]+[.!?…]*\s*/g)||[t]){if((cur+s).length>max&&cur){out.push(cur);cur='';}cur+=s;}if(cur)out.push(cur);return out;}
 async function gFetch(text,voice){
@@ -462,11 +464,13 @@ async function growl(){
  }catch(e){console.warn(e);}
 }
 if(window.LG_FAST)window.LG_growl=()=>growl();/* test hook */
+function gNote(){const m=/403|denied|PERMISSION/i.test(S.gErr||'')?'Google refuse la voix (accès refusé)':/429|quota/i.test(S.gErr||'')?'quota Google dépassé':/abort/i.test(S.gErr||'')?'Google ne répond pas':'voix Google indisponible';
+ let n=$('#gnote');if(!n){n=document.createElement('p');n.id='gnote';n.style.cssText='flex-basis:100%;order:4;margin:4px 0 0;font-size:12px;color:#C9A66B';$('#mc .in').appendChild(n);}n.textContent=m+' : voix du téléphone utilisée.';}
 async function say(text){
  cap(text);hush();
  if(!S.cfg.audio||S.mode==='mj'||window.LG_MUTE)return;
  const v=S.cfg.voice||'';
- if(gOn()&&(v.startsWith('g:')||!v)){try{return await speakGoogle(text,v.slice(2)||GDEF);}catch(e){gFails++;S.gErr=String(e&&e.message||e);console.warn(e);}}
+ if(gOn()&&(v.startsWith('g:')||!v)){try{return await speakGoogle(text,v.slice(2)||GDEF);}catch(e){gFails++;S.gErr=String(e&&e.message||e);console.warn(e);gNote();}}
  const useClaude=tts&&(v.startsWith('c:')||(!v&&!frVoices.length));
  if(useClaude){
   try{speakState(true);const cv=v.slice(2);await tts.speak(text,{language:'fr',rate:Math.min(1.5,Math.max(.7,S.cfg.rate||1)),...(cv&&cv!=='default'?{voice:cv}:{})});}
