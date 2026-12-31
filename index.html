@@ -1270,13 +1270,16 @@ function promptClick(e,c,redraw){
   if(c.st.sel.includes(v))c.st.sel=c.st.sel.filter(x=>x!==v);else{c.st.sel.push(v);if(c.st.sel.length>n)c.st.sel.shift();}
   if(c.pr.pack){if(IS_PLAYER)NET.answer({id:c.pr.id,live:[...c.st.sel]});else{const me=S.players.find(x=>x.local);if(me)packSet(me.id,c.st.sel);}}
   redraw();return true;}
- const fin=a=>!IS_PLAYER&&c.pr.kind!=='info'?undoable('Choix validé',()=>c.done(a)):c.done(a);
+ /* online, the narrating phone answers as a player: no « Annuler », like on the other phones */
+ ANS_AT=Date.now();
+ const fin=a=>!IS_PLAYER&&S.mode!=='online'&&c.pr.kind!=='info'?undoable('Choix validé',()=>c.done(a)):c.done(a);
  if(t.hasAttribute('data-pn'))fin({v:[]});
  else if(t.hasAttribute('data-pb'))fin({v:c.pr.buttons[+t.dataset.pb].v});
  else fin({v:c.pr.kind==='pick'?[...c.st.sel]:true,extra:!!c.st.extra});
  return true;
 }
 let SQ=Promise.resolve();
+let ANS_AT=0;
 function askScreen(pr,guard){const job=SQ.then(()=>new Promise(res=>{CUR={pr,st:{sel:[],extra:false},guard,done:a=>{CUR=null;render();res(a);}};render();window.scrollTo(0,0);}));SQ=job.catch(()=>{});return job;}
 /* tour mode: questions wait in each player's queue until the device reaches them */
 let TQ={};
@@ -1643,7 +1646,7 @@ async function onlineVote(second){
 V.vote=()=>{
  if(!S.manualVote)return `<div class="card"><h2>${S.secondRound?'Le second vote':'Le vote'}</h2><p>Chacun vote sur son téléphone.</p><div class="timer">${Object.keys(S.votes).length}/${S.voteN||0}</div><p class="mute" style="text-align:center">ont voté</p>
  ${S.crow!=null&&P(S.crow).alive&&!S.secondRound?`<p class="warn">${esc(P(S.crow).name)} commence avec deux voix contre lui (corbeau).</p>`:''}
- <button data-a="manualvote">Saisir le résultat à la main</button></div>`;
+ </div>`;
  const crow=S.crow!=null&&P(S.crow).alive&&!S.secondRound?`<p class="warn">${esc(P(S.crow).name)} commence avec deux voix contre lui (corbeau).</p>`:'';
  const idiots=alive().filter(p=>p.revealed).map(p=>`<p class="mute">${esc(p.name)} ne vote plus (idiot du village).</p>`).join('');
  const bouc=pw('bouc');
@@ -1733,7 +1736,8 @@ document.addEventListener('click',async e=>{
  else if(a==='timer')toggleTimer();
  else if(a==='mjroles'){S.showRoles=!S.showRoles;render();}
  else if(a==='tovote')toVote();
- else if(a==='manualvote'){S.manualVote=true;cancelRemote();S.sel=[];render();}
+ else if(a==='manualvote'){/* a tap that just validated a vote must not land on this button; and once every vote is in, the count wins */
+  if(Date.now()-ANS_AT<1500||Object.keys(S.votes).length>=(S.voteN||0))return;S.manualVote=true;cancelRemote();S.sel=[];render();}
  else if(a==='judge'){S.secondVote=true;S.judgeUsed=true;render();say('Le juge bègue exige un second vote, qui aura lieu juste après celui-ci.');}
  else if(a==='lynch'){const id=S.sel[0];undoable(`${P(id).name} sera éliminé`,()=>lynchStart(id));}
  else if(a==='novote')undoable('Égalité validée',()=>tieVote());
