@@ -420,6 +420,7 @@ const GDEF='Charon';
 const gCache=new Map();let gSrc=null,gFails=0,gRateOK=true;
 function actx(){return amb.ctx||(amb.ctx=new (window.AudioContext||window.webkitAudioContext)());}
 /* phones only allow sound that a touch has unlocked */
+try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){}
 let synthOK=false;
 document.addEventListener('pointerdown',()=>{try{const c=actx();if(c.state!=='running')c.resume();}catch(e){}
  if(!synthOK&&'speechSynthesis' in window){synthOK=true;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);}catch(e){}}},{capture:true});
@@ -437,8 +438,14 @@ async function gFetch(text,voice){
  const buf=await new Promise((res,rej)=>actx().decodeAudioData(u.buffer,res,rej));
  if(gCache.size>40)gCache.delete(gCache.keys().next().value);gCache.set(k,buf);return buf;
 }
+async function audioReady(){let C=actx();if(C.state==='running')return C;
+ try{await Promise.race([C.resume(),new Promise(r=>setTimeout(r,700))]);}catch(e){}
+ if(C.state!=='running'){/* iPhone can leave it stuck after a call or a switch of app: start a fresh one */const wasOn=amb.on;amb.on=false;amb.nodes=[];amb.master=null;try{C.close();}catch(e){}amb.ctx=null;C=actx();try{await Promise.race([C.resume(),new Promise(r=>setTimeout(r,700))]);}catch(e){}if(wasOn&&C.state==='running')ambStart();}
+ if(C.state!=='running')throw new Error('son bloqué ('+C.state+')');return C;}
+/* Google's voice sounds the T of « nuit » (« nuit-t-et ») : it gets a spelling without the T, which sounds the same */
+const gSay=t=>t.replace(/\b([Nn])uit(s?)\b/g,'$1ui$2');
 async function speakGoogle(text,voice){
- const tok=++sayTok;const parts=gChunks(text);
+ const tok=++sayTok;const parts=gChunks(gSay(text));await audioReady();
  try{speechSynthesis.cancel();}catch(e){}
  speakState(true);
  try{
@@ -464,7 +471,7 @@ async function growl(){
  }catch(e){console.warn(e);}
 }
 if(window.LG_FAST)window.LG_growl=()=>growl();/* test hook */
-function gNote(){const m=/403|denied|PERMISSION/i.test(S.gErr||'')?'Google refuse la voix (accès refusé)':/429|quota/i.test(S.gErr||'')?'quota Google dépassé':/abort/i.test(S.gErr||'')?'Google ne répond pas':'voix Google indisponible';
+function gNote(){const m=/403|denied|PERMISSION/i.test(S.gErr||'')?'Google refuse la voix (accès refusé)':/bloqué/i.test(S.gErr||'')?'Son bloqué par le téléphone, touche l’écran':/429|quota/i.test(S.gErr||'')?'quota Google dépassé':/abort/i.test(S.gErr||'')?'Google ne répond pas':'voix Google indisponible';
  let n=$('#gnote');if(!n){n=document.createElement('p');n.id='gnote';n.style.cssText='flex-basis:100%;order:4;margin:4px 0 0;font-size:12px;color:#C9A66B';$('#mc .in').appendChild(n);}n.textContent=m+' : voix du téléphone utilisée.';}
 async function say(text){
  cap(text);hush();
