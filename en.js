@@ -790,4 +790,8 @@ window.LG_EN=[["Le vieux prêtre de {v} passait ses nuits dans la bibliothèque 
 ["Tout le monde reçoit un message la nuit, même sans pouvoir. Lisez-le sans réagir, pour ne trahir personne.","Everyone gets a message at night, even without a power. Read it without reacting, so as not to give anyone away."],
 ["Au moment du vote, choisissez sur votre téléphone en premier, puis pointez aussi la personne du doigt, pour que tout le monde voie votre choix.","When voting, choose on your phone first, then also point at the person with your finger, so everyone sees your choice."],
 ["Ne montrez jamais votre carte et ne lisez pas votre écran à voix haute. Vous pouvez mentir, mais seulement avec des mots.","Never show your card and don’t read your screen aloud. You may lie, but only with words."],
-["Les morts se taisent : on suit la suite en silence, sans gestes ni réactions.","The dead stay quiet: follow the rest in silence, without gestures or reactions."]];
+["Les morts se taisent : on suit la suite en silence, sans gestes ni réactions.","The dead stay quiet: follow the rest in silence, without gestures or reactions."],
+["éliminés","eliminated"],
+["éliminé","eliminated"],
+["éliminées","eliminated"],
+["éliminée","eliminated"]];

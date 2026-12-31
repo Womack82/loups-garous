@@ -38,6 +38,7 @@ body:not(.ingame) #scene .title{top:30px}body:not(.ingame) #scene .title small{m
 main{position:relative;max-width:560px;margin:-22px auto 0;padding:0 16px var(--mpb,calc(28px + env(safe-area-inset-bottom)))}
 .card{background:var(--paper);color:var(--ink);border:1px solid var(--outline);border-radius:16px;padding:24px;margin:0 0 16px;
  box-shadow:0 18px 34px -12px rgba(28,25,23,.45),inset 0 -3px 0 var(--pshadow)}
+.dk.gone{opacity:.5}.dk em{font-style:normal;font-weight:400;color:#9A4A2E}
 .rules h3{font-size:15px;margin:16px 0 6px;color:var(--ink)}.rules ol{margin:0;padding-left:22px;display:grid;gap:6px}.rules li{line-height:1.45}
 .card>h2::before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:var(--accent);margin:0 0 12px}
 .reveal>h2::before{margin:0 auto 12px}
@@ -699,7 +700,7 @@ $('#homeyes').onclick=goHome;
 $('#cfgvol').oninput=e=>{S.cfg.vol=+e.target.value;duck(amb.ducked);};$('#cfgclose').onclick=cfgClose;
 $('#cfgsheet').addEventListener('click',e=>{if(e.target.id==='cfgsheet')cfgClose();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#cfgsheet').hidden)cfgClose();});
-$('#rolesbtn').onclick=()=>{const c=S.counts||{};$('#rolelist').innerHTML=ORDER.filter(k=>c[k]).map(k=>`<div class="dk">${art(k)}<div><b>${c[k]>1?c[k]+' ':''}${plural(k,c[k])}</b><span>${esc(ROLES[k].s)}</span></div></div>`).join('');$('#cfgmain').hidden=true;$('#cfgroles').hidden=false;$('#rolesback').focus();};
+$('#rolesbtn').onclick=()=>{const c=S.counts||{};const dd=k=>S.players.filter(p=>p.role===k&&!p.alive&&!p.hidden).length;$('#rolelist').innerHTML=ORDER.filter(k=>c[k]).map(k=>`<div class="dk${dd(k)>=c[k]?' gone':''}">${art(k)}<div><b>${c[k]>1?c[k]+' ':''}${plural(k,c[k])}${dd(k)?`<em> · ${(dd(k)>=c[k]?'':dd(k)+' ')+'éliminé'+(['voyante','sorciere','petitefille','servante','soeur'].includes(k)?'e':'')+(dd(k)>1?'s':'')}</em>`:''}</b><span>${esc(ROLES[k].s)}</span></div></div>`).join('');$('#cfgmain').hidden=true;$('#cfgroles').hidden=false;$('#rolesback').focus();};
 $('#rolesback').onclick=()=>{$('#cfgroles').hidden=true;$('#cfgmain').hidden=false;$('#rolesbtn').focus();};
 $('#endask').onclick=()=>{$('#cfgmain').hidden=true;$('#cfgend').hidden=false;$('#endno').focus();};
 $('#endno').onclick=()=>{$('#cfgend').hidden=true;$('#cfgmain').hidden=false;$('#endask').focus();};
@@ -1501,7 +1502,7 @@ const CALL={
  corbeau:['Le corbeau se réveille. Sur qui veux-tu faire planer le soupçon ?','Le corbeau se rendort.']
 };
 const CALL_ONLINE={secret:['Tout le monde se réveille un court instant, sans un bruit. Regardez discrètement votre téléphone, lisez votre message, puis refermez les yeux.','Tout le monde a refermé les yeux.']};
-const STEPROLE={voleur:'voleur',cupidon:'cupidon',enfant:'enfant',chienloup:'chienloup',salvateur:'salvateur',voyante:'voyante',renard:'renard',gml:'gml',loupblanc:'loupblanc',sorciere:'sorciere',flute:'flute',corbeau:'corbeau'};
+const STEPROLE={infecte:'infect',charmes:'flute',voleur:'voleur',cupidon:'cupidon',enfant:'enfant',chienloup:'chienloup',salvateur:'salvateur',voyante:'voyante',renard:'renard',gml:'gml',loupblanc:'loupblanc',sorciere:'sorciere',flute:'flute',corbeau:'corbeau'};
 const STEPNAME={secret:'Le message de la nuit',voleur:'Le voleur',cupidon:'Cupidon',amoureux:'Les amoureux',enfant:'L’enfant sauvage',chienloup:'Le chien-loup',soeurs:'Les deux sœurs',freres:'Les trois frères',salvateur:'Le salvateur',voyante:'La voyante',renard:'Le renard',loups:'Les loups-garous',infecte:'Le joueur infecté',gml:'Le grand méchant loup',loupblanc:'Le loup blanc',sorciere:'La sorcière',flute:'Le joueur de flûte',charmes:'Les charmés',corbeau:'Le corbeau'};
 function buildQueue(){
  const q=[],n1=S.night===1;
