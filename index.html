@@ -134,6 +134,27 @@ body.ingame.host #scene .title{padding:0 60px}
 .code{font-family:"DM Sans",system-ui,sans-serif;font-weight:700;font-size:40px;letter-spacing:10px;padding-left:10px;color:var(--primary);line-height:1}
 .pick .pkw{display:block;font-size:12px;font-weight:600;color:var(--blood,#B23A1E);margin-top:3px}.pick.sel .pkw{color:#FAF5EB;opacity:.9}
 #mcnext{flex-basis:100%;order:5;margin-top:10px;min-height:50px;font-size:17px}#mcnext[hidden]{display:none}body.human #mcrep{display:none}
+/* home page: a fan of cards and two big tiles */
+body.athome #scene{height:0}body.athome main{margin-top:0;padding-bottom:0}
+.hb{--cw:clamp(92px,17svh,150px);position:relative;padding:clamp(18px,5svh,44px) 0 calc(16px + env(safe-area-inset-bottom));min-height:100svh;display:flex;flex-direction:column}
+.hb::before{content:"";position:absolute;left:-16px;right:-16px;top:0;height:380px;background:url(img/nuit.jpg) center 0/auto 380px no-repeat;opacity:.45;-webkit-mask:linear-gradient(#000 40%,transparent);mask:linear-gradient(#000 40%,transparent);z-index:-1}
+.hbt{font-family:"Pirata One",serif;font-weight:400;text-align:center;font-size:clamp(44px,7svh,58px);line-height:1;margin:0;color:var(--on);text-shadow:0 4px 20px #000}
+.hbs{text-align:center;color:var(--on-muted);font-size:15px;margin:8px 0 0}
+.hbfan{position:relative;height:calc(var(--cw)*1.95);margin:8px auto 0;width:0;flex:none}
+.hbfan i{position:absolute;width:var(--cw);height:calc(var(--cw)*1.4);left:calc(var(--cw)/-2);top:calc(var(--cw)*.27);border-radius:12px;background:#1c1917 center/cover;border:3px solid #1c1917;box-shadow:0 14px 30px rgba(0,0,0,.6);transform-origin:50% 120%}
+.hbfan .c1{background-image:url(img/roles/voyante.jpg);--t:rotate(-22deg) translateX(-30px);transform:var(--t)}
+.hbfan .c2{background-image:url(img/roles/sorciere.jpg);--t:rotate(22deg) translateX(30px);transform:var(--t)}
+.hbfan .c3{background-image:url(img/roles/loup.jpg);--t:translateY(-14px) scale(1.06);transform:var(--t);border-color:#C8401F}
+.hbfan .c4{background-image:url(img/dos.jpg);--t:rotate(-40deg) translateX(-60px);transform:var(--t);opacity:.8}
+.hbfan .c5{background-image:url(img/dos.jpg);--t:rotate(40deg) translateX(60px);transform:var(--t);opacity:.8}
+.hbtiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:auto;padding-top:10px}
+.hbk{border-radius:16px;padding:16px 12px 14px;min-height:clamp(130px,20svh,170px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;font:inherit}
+.hbk b{font-family:"Pirata One",serif;font-weight:400;font-size:30px;line-height:1}
+.hbk>span:last-child{font-size:13px;line-height:1.35;opacity:.85}
+.hbk .dot{width:54px;height:54px;border-radius:50%;display:grid;place-items:center}
+.hbk.k1{background:#FAF5EB;color:#1C1917;border:0;box-shadow:0 5px 0 #b9ad98}.hbk.k1 .dot{background:#C8401F}
+.hbk.k2{background:#23201E;color:var(--on);border:1.5px solid #4a433d;box-shadow:0 5px 0 #0c0b0a}.hbk.k2 .dot{background:#3a342f}
+.hbk:active{transform:translateY(3px)}
 .lobby{display:grid;gap:6px}
 .lp .grip{flex:none;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;padding:8px 6px 8px 0;font-size:22px;line-height:1;color:#8A8077}
 .lobby .lp{transition:transform .15s;border-radius:10px}.lobby .lp.drag{transition:none;position:relative;z-index:2;background:#FAF5EB;box-shadow:0 8px 20px -8px rgba(0,0,0,.45)}.lobby .lp.drag .grip{cursor:grabbing}.lp{display:flex;gap:6px;align-items:center}.card .lp button{min-width:44px;min-height:40px;padding:6px}
@@ -237,6 +258,29 @@ button:active:not(:disabled){transform:scale(.97)}
 #splash .bar i{display:block;height:100%;width:30%;background:var(--seer);border-radius:3px;animation:load 1.2s ease-in-out forwards}
 @keyframes load{to{width:100%}}
 #splash.out{opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:no-preference){
+/* home: the cards are dealt into a fan, then the title and the two tiles come in */
+@keyframes hbDeal{from{opacity:0;transform:translateY(90px) scale(.55) rotate(0)}to{opacity:1}}
+@keyframes hbDealDim{from{opacity:0;transform:translateY(90px) scale(.55) rotate(0)}to{opacity:.8}}
+@keyframes hbGlow{0%,100%{box-shadow:0 14px 30px rgba(0,0,0,.6),0 0 0 rgba(200,64,31,0)}50%{box-shadow:0 14px 30px rgba(0,0,0,.6),0 0 34px rgba(200,64,31,.55)}}
+@keyframes hbDown{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}
+.hb .hbfan .c4,.hb .hbfan .c5{animation:hbDealDim .7s cubic-bezier(.2,.8,.2,1) both}
+.hb .hbfan .c1,.hb .hbfan .c2{animation:hbDeal .7s cubic-bezier(.2,.8,.2,1) .12s both}
+.hb .hbfan .c3{animation:hbDeal .75s cubic-bezier(.2,.9,.25,1.15) .26s both,hbGlow 3.2s ease-in-out 1.2s infinite}
+.hb .hbt{animation:hbDown .6s cubic-bezier(.2,.8,.2,1) .05s both}.hb .hbs{animation:hbDown .6s cubic-bezier(.2,.8,.2,1) .15s both}
+.hb .hbk{animation:pgUp .5s cubic-bezier(.2,.8,.2,1) .55s both}.hb .hbk.k2{animation-delay:.65s}
+.hbk{transition:transform .15s,box-shadow .15s}.hbk:active:not(:disabled){transform:translateY(4px);box-shadow:0 1px 0 #b9ad98}.hbk.k2:active:not(:disabled){box-shadow:0 1px 0 #0c0b0a}
+/* the card shown under « Voir ma carte » */
+#hold+div{animation:pgUp .4s cubic-bezier(.2,.8,.2,1) both}
+/* the wolves' names under each choice, and the moment they all agree */
+@keyframes pkIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.pick .pkw{animation:pkIn .3s ease-out both}
+/* the human narrator's « Texte suivant » */
+#mcnext:not([hidden]){animation:pgUp .35s cubic-bezier(.2,.8,.2,1) both}
+/* the player being dragged in the lobby */
+.lobby .lp.drag{transform-origin:center;box-shadow:0 14px 28px -10px rgba(0,0,0,.55)}
+.lobby .lp .grip{transition:color .15s}.lobby .lp.drag .grip{color:#C8401F}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 /* ===== lisibilité, nuit, fin de partie, annulation ===== */
@@ -928,13 +972,16 @@ const wolfCount=c=>WOLFROLES.reduce((a,k)=>a+(c[k]||0),0);
 const plural=(k,v)=>v>1?(k==='loup'?'Loups-garous':ROLES[k].n+(/s$/.test(ROLES[k].n)?'':'s')):ROLES[k].n;
 V.setup=()=>{
  const n=S.nb;
- if(S.step===0)return `<div class="card reveal">
-${(()=>{const g=!IS_PLAYER&&loadSave();return g?`<div class="row"><button class="main grow" data-a="resume">Reprendre la partie à ${esc(g.S.village)} (${saveLabel(g)})</button></div><p></p>`:''})()}
+ if(S.step===0)return `<div class="hb reveal">
+<h1 class="hbt">Loups-garous</h1><p class="hbs">Qui, parmi vous, cache un loup&nbsp;?</p>
+<div class="hbfan" aria-hidden="true"><i class="c4"></i><i class="c5"></i><i class="c1"></i><i class="c2"></i><i class="c3"></i></div>
 ${S.netErr?`<p class="warn">${esc(S.netErr)}</p>`:''}
-<div class="modes">
-<button class="mode" data-a="create"${FBC?'':' disabled'}><b>Créer une partie</b><span>Vous préparez la partie sur ce téléphone, puis chaque joueur la rejoint avec le sien.</span>${FBC?'':'<em>Indisponible ici : il faut la version hébergée de l’app.</em>'}</button>
-<button class="mode" data-a="join"${FBC?'':' disabled'}><b>Rejoindre une partie</b><span>Quelqu’un a créé la partie : scannez son QR code ou tapez son code.</span></button>
+<div class="hbtiles">
+<button class="hbk k1" data-a="create"${FBC?'':' disabled'}><span class="dot"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><b>Créer</b><span>une partie sur ce téléphone</span></button>
+<button class="hbk k2" data-a="join"${FBC?'':' disabled'}><span class="dot"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FAF5EB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></span><b>Rejoindre</b><span>avec un code ou un QR code</span></button>
 </div>
+${FBC?'':'<p class="mute" style="text-align:center;margin-top:12px">Indisponible ici : il faut la version hébergée de l’app.</p>'}
+${(()=>{const g=!IS_PLAYER&&loadSave();return g?`<p></p><div class="row"><button class="main grow" data-a="resume">Reprendre la partie à ${esc(g.S.village)} (${saveLabel(g)})</button></div>`:''})()}
 ${FBC?`${(()=>{let l=null;try{l=JSON.parse(localStorage.getItem('lg-room')||'null');}catch(e){}return l&&Date.now()-l.t<6*3600e3?`<p></p><div class="row"><button class="main grow" data-a="back" data-v="${esc(l.code)}">Revenir dans ma partie (salle ${esc(l.code)}, ${esc(l.name)})</button></div>`:''})()}`:''}
 ${/[?&]essai=1/.test(location.search)?`<details class="trial"><summary>Essai</summary>
 <button class="mode" data-a="mode" data-v="centre"><b>Partie d’essai</b><span>Un seul appareil posé au milieu de la table, pour tester l’app.</span></button>
@@ -1771,7 +1818,9 @@ function playbackSession(){try{if(navigator.audioSession&&navigator.audioSession
 playbackSession();document.addEventListener('pointerdown',playbackSession,{capture:true,once:true});
 /* ---------- boot ---------- */
 function start(data){
- setTimeout(()=>{const sp=$('#splash');if(sp){sp.classList.add('out');setTimeout(()=>sp.remove(),700);}},window.LG_FAST?0:1300);
+ setTimeout(()=>{const sp=$('#splash');if(sp){sp.classList.add('out');setTimeout(()=>sp.remove(),700);
+  /* the home page's deal of cards starts once the loading screen fades out */
+  const h=document.querySelector('.hb');if(h){const c=h.cloneNode(true);h.replaceWith(c);}}},window.LG_FAST?0:1300);
  if(IS_PLAYER){document.body.classList.add('player');mc.classList.add('hide');PS.name=localStorage.getItem('lg-name')||'';
   let last=null;try{last=JSON.parse(localStorage.getItem('lg-room')||'null');}catch(e){}
   const fresh6h=last&&Date.now()-last.t<6*3600e3;
