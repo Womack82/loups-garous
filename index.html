@@ -94,8 +94,9 @@ p.big{font-size:17px;line-height:1.65}
 body.athome #home{display:none}
 #home:focus-visible{outline:3px solid var(--seer);outline-offset:2px}
 #gear{position:absolute;top:10px;right:10px;z-index:3;width:42px;height:42px;min-height:0;padding:0;border-radius:50%;background:rgba(22,20,19,.55);border:1px solid rgba(250,245,235,.28);color:var(--on);display:none;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
-body.ingame.host #gear{display:inline-flex}
-body.ingame.host #scene .title{padding:0 60px}
+#gear{display:inline-flex}body.athome #gear{position:fixed;top:calc(10px + env(safe-area-inset-top));z-index:30}body:not(.ingame.host) #cfgmain .gonly{display:none!important}
+.lang{display:flex;gap:6px}.lang button{min-height:38px;padding:6px 12px;font-size:14px}#cfgsheet .lang button[aria-pressed=true]{background:var(--seer);border-color:var(--seer);color:#161413}
+#scene .title{padding:0 60px}
 #gear:focus-visible,#cfgsheet button:focus-visible{outline:3px solid var(--seer);outline-offset:2px}
 #cfgsheet{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
 #cfgsheet[hidden],#cfgsheet [hidden]{display:none}
@@ -393,11 +394,12 @@ body.player #mcrep,body.player #mcstop,body.player .novoice{display:none!importa
 </div></div>
 <div id="cfgsheet" hidden><div class="sh" role="dialog" aria-modal="true" aria-labelledby="cfgttl">
 <div id="cfgmain"><h2 id="cfgttl">Réglages</h2>
-<div class="srow novoice"><span>La voix du maître du jeu</span><button id="mcstop">Couper la voix</button></div>
-<div class="srow"><span>Musique d’ambiance</span><button id="mcmus" aria-pressed="true">Activée</button></div>
-<div class="srow"><label for="cfgvol">Volume de la musique</label><input type="range" id="cfgvol" min="0" max="1" step="0.05" style="width:45%;padding:0;accent-color:var(--seer)"></div>
-<button id="rolesbtn">Les rôles de la partie</button>
-<button id="endask" class="danger">Terminer la partie</button>
+<div class="srow"><span>Langue · Language</span><span class="lang"><button data-lang="fr" aria-pressed="true">Français</button><button data-lang="en" aria-pressed="false">English</button></span></div>
+<div class="srow novoice gonly"><span>La voix du maître du jeu</span><button id="mcstop">Couper la voix</button></div>
+<div class="srow gonly"><span>Musique d’ambiance</span><button id="mcmus" aria-pressed="true">Activée</button></div>
+<div class="srow gonly"><label for="cfgvol">Volume de la musique</label><input type="range" id="cfgvol" min="0" max="1" step="0.05" style="width:45%;padding:0;accent-color:var(--seer)"></div>
+<button id="rolesbtn" class="gonly">Les rôles de la partie</button>
+<button id="endask" class="danger gonly">Terminer la partie</button>
 <button id="cfgclose">Fermer</button></div>
 <div id="cfgroles" hidden><h2>Les rôles de la partie</h2><div id="rolelist"></div><button id="rolesback">Retour</button></div>
 <div id="cfgend" hidden><h2>Terminer la partie ?</h2><p>La partie en cours s’arrête et vous revenez à l’accueil. Les prénoms et les réglages sont gardés.</p>
@@ -406,9 +408,44 @@ body.player #mcrep,body.player #mcstop,body.player .novoice{display:none!importa
 <button id="homeno">Rester dans la partie</button><button id="homeyes" class="danger solid">Revenir à l’accueil</button></div>
 </div></div>
 
+<script src="en.js?v=1"></script>
 <script src="firebase-config.js?v=3"></script>
 <script>
 {
+/* ---------- English version: the page is written in French; on a phone set to English, every text is translated as it appears (en.js) ---------- */
+let LANG='fr';try{if(localStorage.getItem('lg-lang')==='en')LANG='en';}catch(e){}
+const tr=(()=>{
+ const D=window.LG_EN||[],lit=new Map(),tpl=[];
+ const esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+ for(let [f,e] of D){f=f.replace(/[\u00a0\u202f]/g,' ');if(/\{[nrv]\}/.test(f)){const keys=[];const re=new RegExp(esc(f).replace(/\\\{([nrv])\\\}/g,(_,k)=>{keys.push(k);return '(.+?)';}),'g');tpl.push([re,keys,e]);}else lit.set(f,e);}
+ /* a key that starts or ends with a letter must stand as a whole word there */
+ const W=/[\p{L}\p{N}]/u,ks=[...lit.keys()].sort((a,b)=>b.length-a.length).map(k=>(W.test(k[0])?'(?<![\\p{L}\\p{N}])':'')+esc(k)+(W.test(k[k.length-1])?'(?![\\p{L}\\p{N}])':''));
+ const big=ks.length?new RegExp(ks.join('|'),'gu'):null;
+ /* « un Loup-garou », « une Voyante » → « a Werewolf », « a Seer » */
+ const role=x=>{const m=/^(une?) (.*)$/.exec(x);if(!m)return run(x);const r=run(m[2]);return (/^[aeiou]/i.test(r)?'an ':'a ')+r;};
+ function run(t){t=t.replace(/[\u00a0\u202f]/g,' ');
+  for(const [re,keys,e] of tpl){if(!re.test(t)){re.lastIndex=0;continue;}re.lastIndex=0;
+   t=t.replace(re,(...g)=>{let o=e;keys.forEach((k,i)=>{o=o.split('{'+k+'}').join(k==='r'?role(g[i+1]):g[i+1]);});return o;});}
+  if(big)t=t.replace(big,m=>lit.get(m));return t.replace(/«\s?/g,'“').replace(/\s?»/g,'”');}
+ return t=>LANG==='en'&&t&&/[A-Za-zÀ-ÿ]/.test(t)?run(t):t;
+})();
+const ORIG=new WeakMap(),MINE=new WeakMap(),ATTRS=['aria-label','title','placeholder','alt'];
+function trText(n){const p=n.parentNode;if(!p||p.nodeName==='SCRIPT'||p.nodeName==='STYLE')return;
+ const cur=n.data;if(MINE.get(n)!==cur)ORIG.set(n,cur);const o=ORIG.get(n);const t=tr(o);MINE.set(n,t);if(t!==cur)n.data=t;}
+function trAttrs(el){if(!el.getAttribute)return;let o=ORIG.get(el),m=MINE.get(el);
+ for(const a of ATTRS){if(!el.hasAttribute(a))continue;if(!o){o={};m={};ORIG.set(el,o);MINE.set(el,m);}
+  const cur=el.getAttribute(a);if(m[a]!==cur)o[a]=cur;const t=tr(o[a]);m[a]=t;if(t!==cur)el.setAttribute(a,t);}}
+function trTree(root){if(root.nodeType===3)return trText(root);if(root.nodeType!==1)return;trAttrs(root);
+ const w=document.createTreeWalker(root,5);let n;while((n=w.nextNode())){if(n.nodeType===3)trText(n);else trAttrs(n);}}
+/* the copy of a page sent to the other phones keeps its French text: each phone translates for itself */
+function untr(src,copy){const a=document.createTreeWalker(src,5),b=document.createTreeWalker(copy,5);let x,y;
+ while((x=a.nextNode())&&(y=b.nextNode())){if(x.nodeType===3){if(ORIG.has(x)&&MINE.get(x)===x.data)y.data=ORIG.get(x);}
+  else{const o=ORIG.get(x),m=MINE.get(x);if(o)for(const k in o)if(m[k]===x.getAttribute(k))y.setAttribute(k,o[k]);}}return copy;}
+new MutationObserver(rs=>{for(const r of rs){if(r.type==='characterData')trText(r.target);else if(r.type==='attributes')trAttrs(r.target);else r.addedNodes.forEach(trTree);}})
+ .observe(document.documentElement,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:ATTRS});
+function setLang(l){LANG=l;try{localStorage.setItem('lg-lang',l);}catch(e){}document.documentElement.lang=l;document.title=tr('Loups-garous');
+ trTree(document.body);document.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===l));}
+setLang(LANG);
 const ROLES={
  loup:{n:'Loup-garou',camp:'loups',g:'Les classiques',max:99,s:'Dévore un villageois chaque nuit.',d:'Chaque nuit, avec les autres loups, tu dévores un villageois. Le jour, fais-toi passer pour un innocent.'},
  villageois:{n:'Villageois',camp:'village',g:'Les classiques',max:99,s:'Aucun pouvoir, mais une voix.',d:'Aucun pouvoir, mais ta voix compte : démasque les loups et vote juste.'},
@@ -476,7 +513,7 @@ function speakState(on){mc.classList.toggle('speaking',on);duck(on);const r=$('#
 /* voices: '' = automatic, 'g:<name>' = Google voice (needs GOOGLE_TTS_KEY), 'c:<name>' = Claude voice (claude.ai only), 'b:<voiceURI>' = browser voice */
 let frVoices=[];
 const VPREF=/(google|amélie|amelie|thomas|audrey|aurélie|marie|daniel|natural|premium|enhanced|neural|online)/i;
-function loadVoices(){try{frVoices=speechSynthesis.getVoices().filter(v=>/^fr/i.test(v.lang)).sort((a,b)=>(VPREF.test(b.name)-VPREF.test(a.name))||a.name.localeCompare(b.name));}catch(e){frVoices=[];}}
+function loadVoices(){try{frVoices=speechSynthesis.getVoices().filter(v=>(LANG==='en'?/^en/i:/^fr/i).test(v.lang)).sort((a,b)=>(VPREF.test(b.name)-VPREF.test(a.name))||a.name.localeCompare(b.name));}catch(e){frVoices=[];}}
 if('speechSynthesis' in window){loadVoices();speechSynthesis.onvoiceschanged=()=>{loadVoices();if(S&&S.phase==='setup')render();};}
 function browserVoice(){const id=(S.cfg.voice||'').startsWith('b:')?S.cfg.voice.slice(2):'';return frVoices.find(v=>v.voiceURI===id)||frVoices[0]||null;}
 let sayTok=0;
@@ -491,7 +528,7 @@ function speakBrowser(text){
   const next=()=>{
    clearTimeout(t);
    if(over)return;if(tok!==sayTok||i>=parts.length)return end();
-   const u=new SpeechSynthesisUtterance(parts[i++].trim());u.lang=v?v.lang:'fr-FR';if(v)u.voice=v;u.rate=S.cfg.rate||1;u.pitch=S.cfg.pitch||1;
+   const u=new SpeechSynthesisUtterance(parts[i++].trim());u.lang=v?v.lang:LANG==='en'?'en-US':'fr-FR';if(v)u.voice=v;u.rate=S.cfg.rate||1;u.pitch=S.cfg.pitch||1;
    u.onend=next;u.onerror=next;t=setTimeout(next,Math.max(4000,u.text.length*120));speechSynthesis.speak(u);
   };
   sayWake=end;
@@ -514,9 +551,9 @@ const gOn=()=>!!GKEY&&gFails<2;
 function gChunks(t,max=350){if(t.length<=max)return [t];const out=[];let cur='';for(const s of t.match(/[^.!?…]+[.!?…]*\s*/g)||[t]){if((cur+s).length>max&&cur){out.push(cur);cur='';}cur+=s;}if(cur)out.push(cur);return out;}
 async function gFetch(text,voice){
  const rate=Math.min(1.5,Math.max(.7,S.cfg.rate||1));
- const k=voice+'|'+rate+'|'+text;if(gCache.has(k))return gCache.get(k);
+ const k=LANG+'|'+voice+'|'+rate+'|'+text;if(gCache.has(k))return gCache.get(k);
  const call=withRate=>{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),20000);return fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key='+encodeURIComponent(GKEY),{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({input:{text},voice:{languageCode:'fr-FR',name:'fr-FR-Chirp3-HD-'+voice},audioConfig:{audioEncoding:'MP3',...(withRate&&rate!==1?{speakingRate:rate}:{})}})}).finally(()=>clearTimeout(to));};
+  body:JSON.stringify({input:{text},voice:{languageCode:LANG==='en'?'en-US':'fr-FR',name:(LANG==='en'?'en-US':'fr-FR')+'-Chirp3-HD-'+voice},audioConfig:{audioEncoding:'MP3',...(withRate&&rate!==1?{speakingRate:rate}:{})}})}).finally(()=>clearTimeout(to));};
  let r=await call(gRateOK);
  if(r.status===400&&gRateOK&&rate!==1){gRateOK=false;r=await call(false);}
  if(!r.ok)throw new Error('erreur '+r.status);
@@ -531,7 +568,7 @@ async function audioReady(){let C=actx();if(C.state==='running')return C;
  if(C.state!=='running')C=await freshCtx();
  if(C.state!=='running')throw new Error('son bloqué ('+C.state+')');return C;}
 /* Google's voice sounds the T of « nuit » (« nuit-t-et ») : it gets a spelling without the T, which sounds the same */
-const gSay=t=>t.replace(/\b([Nn])uit(s?)\b/g,'$1ui$2');
+const gSay=t=>LANG==='en'?t:t.replace(/\b([Nn])uit(s?)\b/g,'$1ui$2');
 async function speakGoogle(text,voice){
  const tok=++sayTok;const parts=gChunks(gSay(text));await audioReady();
  try{speechSynthesis.cancel();}catch(e){}
@@ -570,12 +607,12 @@ async function say(text){
   await new Promise(res=>{const fin=()=>{clearTimeout(t);if(sayWake===fin)sayWake=null;nb.hidden=true;res();};const t=window.LG_FAST&&!window.LG_TAP?setTimeout(fin,300):0;sayWake=fin;nb.onclick=()=>{nb.hidden=true;hush();};});
   return;}
  if(!S.cfg.audio||S.mode==='mj'||window.LG_MUTE)return;
- const v=S.cfg.voice||'';
+ text=tr(text);const v=S.cfg.voice||'';
  if(gOn()&&(v.startsWith('g:')||!v)){try{return await speakGoogle(text,v.slice(2)||GDEF);}catch(e0){let e=e0;
   if(/bloqué/.test(e0&&e0.message||'')){const tk=sayTok;try{await freshCtx();if(tk!==sayTok)return;return await speakGoogle(text,v.slice(2)||GDEF);}catch(e1){e=e1;}}gFails++;S.gErr=String(e&&e.message||e);console.warn(e);gNote();}}
  const useClaude=tts&&(v.startsWith('c:')||(!v&&!frVoices.length));
  if(useClaude){
-  try{speakState(true);const cv=v.slice(2);await tts.speak(text,{language:'fr',rate:Math.min(1.5,Math.max(.7,S.cfg.rate||1)),...(cv&&cv!=='default'?{voice:cv}:{})});}
+  try{speakState(true);const cv=v.slice(2);await tts.speak(text,{language:LANG,rate:Math.min(1.5,Math.max(.7,S.cfg.rate||1)),...(cv&&cv!=='default'?{voice:cv}:{})});}
   catch(e){if(e&&e.code==='not_granted'){tts=null;}}
   finally{speakState(false);}
   return;
@@ -646,9 +683,10 @@ function ambStop(fade=2){
 function musBtn(){const b=$('#mcmus');b.setAttribute('aria-pressed',!!S.cfg.music);b.textContent=S.cfg.music?'Activée':'Coupée';}
 $('#mcmus').onclick=()=>{S.cfg.music=!S.cfg.music;if(S.cfg.music){if(S.phase==='night')ambStart();}else ambStop(.8);musBtn();};
 /* settings sheet (wheel at the top right, host device during a game) */
-function cfgOpen(){musBtn();$('#cfghome').hidden=true;$('#cfgroles').hidden=true;$('#cfgvol').value=S.cfg.vol;$('#cfgmain').hidden=false;$('#cfgend').hidden=true;$('#cfgsheet').hidden=false;$('#mcstop').focus();if(S.mode==='mj')$('#mcmus').focus();}
+function cfgOpen(){if(!IS_PLAYER)musBtn();$('#cfghome').hidden=true;$('#cfgroles').hidden=true;$('#cfgvol').value=S.cfg.vol;$('#cfgmain').hidden=false;$('#cfgend').hidden=true;$('#cfgsheet').hidden=false;if(!document.body.matches('.ingame.host'))return $('[data-lang][aria-pressed=true]').focus();$('#mcstop').focus();if(S.mode==='mj')$('#mcmus').focus();}
 function cfgClose(){$('#cfgsheet').hidden=true;$('#gear').focus();}
 $('#gear').onclick=cfgOpen;
+document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{if(b.dataset.lang===LANG)return;hush();setLang(b.dataset.lang);loadVoices();gCache.clear();if(!IS_PLAYER&&S.phase==='setup')render();});
 /* house icon: back to the home page; in a game, ask first (the game is kept and can be taken up again) */
 function inGame(){return IS_PLAYER?!!(PS.joined&&!PS.kicked&&PS.pub.phase!=='end'):S.phase!=='setup'&&S.phase!=='end';}
 function goHome(){try{hush();}catch(e){}location.href=location.pathname;}
@@ -677,7 +715,7 @@ async function narrate(event,fallback,long){
  const prompt=`Tu es le maître du jeu d'une partie de Loups-garous jouée en vrai autour d'une table, dans le village de ${S.village}. Ton style est ${STYLE}.
 Thème de cette partie : « ${sc().t} ». Garde ce fil conducteur dans tes récits.
 Joueurs : ${S.players.map(p=>p.name).join(', ')}.
-Règles d'écriture : réponds UNIQUEMENT par le texte que tu vas lire à voix haute, en français, ${long?'trois paragraphes séparés par une ligne vide, 130 à 180 mots en tout':'2 à 4 phrases (60 mots maximum)'}, sans markdown, sans liste, sans titre, sans emoji. Ne révèle aucun rôle sauf ceux que je te donne explicitement comme révélés. N'invente aucune mort ni aucun indice sur l'identité des loups. Utilise les prénoms tels quels, sans genrer les joueurs si possible.
+Règles d'écriture : réponds UNIQUEMENT par le texte que tu vas lire à voix haute, ${LANG==='en'?'en anglais (in English: translate the role names, keep the village name and the player names)':'en français'}, ${long?'trois paragraphes séparés par une ligne vide, 130 à 180 mots en tout':'2 à 4 phrases (60 mots maximum)'}, sans markdown, sans liste, sans titre, sans emoji. Ne révèle aucun rôle sauf ceux que je te donne explicitement comme révélés. N'invente aucune mort ni aucun indice sur l'identité des loups. Utilise les prénoms tels quels, sans genrer les joueurs si possible.
 Ce qui a été raconté jusqu'ici :
 ${context()||'(rien encore)'}
 Ce que tu dois raconter maintenant :
@@ -919,7 +957,7 @@ async function resumeGame(){const g=loadSave();if(!g)return;
  else{render();scrollTo(0,0);if(S.phase==='elim')sayElim();else if(S.lastText)say(S.lastText);}}
 /* public screens shown on every player's phone too (without the narrator's buttons) */
 const MIRROR=['intro','dawn','elim','debate','vote','hunter','servante'];
-function mirrorHTML(){return strip($('#main').cloneNode(true));}
+function mirrorHTML(){const m=$('#main');return strip(untr(m,m.cloneNode(true)));}
 /* every eliminated player's page, so each phone can browse them on its own */
 function mirrorElims(){const k=[S.elimI,elimKey];const out=S.elimQ.map((_,i)=>{S.elimI=i;elimKey='';const d=document.createElement('div');d.innerHTML=V.elim();return strip(d);});[S.elimI,elimKey]=k;return out;}
 function strip(c){
