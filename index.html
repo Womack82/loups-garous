@@ -90,6 +90,9 @@ p.big{font-size:17px;line-height:1.65}
 #mc button{min-height:32px;padding:6px 10px;font-size:13px;border-radius:10px}
 #mc #mcrep{width:40px;height:40px;min-height:0;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--muted);color:var(--on)}
 #mc #mcrep:disabled{opacity:.35}
+#home{position:absolute;top:10px;left:10px;z-index:3;width:44px;height:44px;min-height:0;padding:0;border-radius:50%;background:rgba(22,20,19,.55);border:1px solid rgba(250,245,235,.28);color:var(--on);display:inline-flex;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+body.athome #home{display:none}
+#home:focus-visible{outline:3px solid var(--seer);outline-offset:2px}
 #gear{position:absolute;top:10px;right:10px;z-index:3;width:42px;height:42px;min-height:0;padding:0;border-radius:50%;background:rgba(22,20,19,.55);border:1px solid rgba(250,245,235,.28);color:var(--on);display:none;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
 body.ingame.host #gear{display:inline-flex}
 body.ingame.host #scene .title{padding:0 60px}
@@ -325,6 +328,7 @@ body.player #mcrep,body.player #mcstop,body.player .novoice{display:none!importa
 <body class="night">
 <div id="splash" aria-hidden="true"><h1>Loups-garous</h1><div><div class="bar"><i></i></div><small>Chargement du village…</small></div></div>
 <header id="scene"><img id="bgn" src="img/nuit.jpg" alt=""><img id="bgd" src="img/jour.jpg" alt=""><div class="fade"></div>
+<button id="home" aria-label="Accueil" title="Accueil"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg></button>
 <button id="gear" aria-label="Réglages" title="Réglages" aria-haspopup="dialog"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 <div class="title"><h1 id="ttl">Loups-garous</h1><small id="sub">Un maître du jeu qui raconte la partie à voix haute</small></div>
 </header>
@@ -348,6 +352,8 @@ body.player #mcrep,body.player #mcstop,body.player .novoice{display:none!importa
 <div id="cfgroles" hidden><h2>Les rôles de la partie</h2><div id="rolelist"></div><button id="rolesback">Retour</button></div>
 <div id="cfgend" hidden><h2>Terminer la partie ?</h2><p>La partie en cours s’arrête et vous revenez au choix du mode de jeu. Les prénoms et les réglages sont gardés.</p>
 <button id="endno">Continuer la partie</button><button id="endyes" class="danger solid">Oui, terminer</button></div>
+<div id="cfghome" hidden><h2>Revenir à l’accueil ?</h2><p id="homeq"></p>
+<button id="homeno">Rester dans la partie</button><button id="homeyes" class="danger solid">Revenir à l’accueil</button></div>
 </div></div>
 
 <script src="firebase-config.js?v=3"></script>
@@ -581,9 +587,17 @@ function ambStop(fade=2){
 function musBtn(){const b=$('#mcmus');b.setAttribute('aria-pressed',!!S.cfg.music);b.textContent=S.cfg.music?'Activée':'Coupée';}
 $('#mcmus').onclick=()=>{S.cfg.music=!S.cfg.music;if(S.cfg.music){if(S.phase==='night')ambStart();}else ambStop(.8);musBtn();};
 /* settings sheet (wheel at the top right, host device during a game) */
-function cfgOpen(){musBtn();$('#cfgroles').hidden=true;$('#cfgvol').value=S.cfg.vol;$('#cfgmain').hidden=false;$('#cfgend').hidden=true;$('#cfgsheet').hidden=false;$('#mcstop').focus();if(S.mode==='mj')$('#mcmus').focus();}
+function cfgOpen(){musBtn();$('#cfghome').hidden=true;$('#cfgroles').hidden=true;$('#cfgvol').value=S.cfg.vol;$('#cfgmain').hidden=false;$('#cfgend').hidden=true;$('#cfgsheet').hidden=false;$('#mcstop').focus();if(S.mode==='mj')$('#mcmus').focus();}
 function cfgClose(){$('#cfgsheet').hidden=true;$('#gear').focus();}
 $('#gear').onclick=cfgOpen;
+/* house icon: back to the home page; in a game, ask first (the game is kept and can be taken up again) */
+function inGame(){return IS_PLAYER?!!(PS.joined&&!PS.kicked&&PS.pub.phase!=='end'):S.phase!=='setup'&&S.phase!=='end';}
+function goHome(){try{hush();}catch(e){}location.href=location.pathname;}
+$('#home').onclick=()=>{if(!inGame())return goHome();
+ $('#homeq').textContent=IS_PLAYER?'Tu pourras revenir dans la partie depuis l’accueil, avec « Revenir dans ma partie ».':S.mode==='online'?'La partie est mise en pause pour tout le monde. Tu pourras la reprendre depuis l’accueil, avec « Reprendre la partie ».':'La partie est gardée : tu pourras la reprendre depuis l’accueil, avec « Reprendre la partie ».';
+ ['#cfgmain','#cfgroles','#cfgend'].forEach(x=>$(x).hidden=true);$('#cfghome').hidden=false;$('#cfgsheet').hidden=false;$('#homeno').focus();};
+$('#homeno').onclick=()=>{$('#cfgsheet').hidden=true;$('#home').focus();};
+$('#homeyes').onclick=goHome;
 $('#cfgvol').oninput=e=>{S.cfg.vol=+e.target.value;duck(amb.ducked);};$('#cfgclose').onclick=cfgClose;
 $('#cfgsheet').addEventListener('click',e=>{if(e.target.id==='cfgsheet')cfgClose();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#cfgsheet').hidden)cfgClose();});
@@ -859,6 +873,7 @@ function strip(c){
 function render(){
  const ch=pageChanged(),oldTtl=$('#ttl').textContent;
  document.body.classList.toggle('ingame',S.phase!=='setup');
+ document.body.classList.toggle('athome',!IS_PLAYER&&S.phase==='setup'&&S.step===0);
  document.body.classList.toggle('mj',S.mode==='mj');
  document.body.classList.toggle('isnight',S.phase==='night');
  document.body.classList.toggle('dealing',S.phase==='deal');
