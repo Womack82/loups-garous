@@ -450,6 +450,18 @@ async function speakGoogle(text,voice){
   gFails=0;
  }finally{if(tok===sayTok)speakState(false);}
 }
+/* the bear's growl (ours.mp3), played at dawn when a wolf sits next to the bear leader */
+let growlBuf=null;
+function growlLoad(){if(growlBuf)return growlBuf;return growlBuf=fetch('ours.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((ok,ko)=>actx().decodeAudioData(b,ok,ko))).catch(e=>{growlBuf=null;throw e;});}
+async function growl(){
+ if(window.LG_MUTE)return;
+ try{const buf=await Promise.race([growlLoad(),new Promise((_,ko)=>setTimeout(()=>ko(new Error('ours.mp3 trop long à charger')),5000))]);
+  const C=actx();if(C.state!=='running')C.resume();
+  const src=C.createBufferSource(),g=C.createGain();g.gain.value=1;src.buffer=buf;src.connect(g).connect(C.destination);
+  await new Promise(res=>{let done=false;const end=()=>{if(done)return;done=true;res();};src.onended=end;setTimeout(end,buf.duration*1000+800);src.start();});
+ }catch(e){console.warn(e);}
+}
+if(window.LG_FAST)window.LG_growl=()=>growl();/* test hook */
 async function say(text){
  cap(text);hush();
  if(!S.cfg.audio||S.mode==='mj'||window.LG_MUTE)return;
@@ -1350,6 +1362,7 @@ V.night=()=>`<div class="card reveal"><h2>Le village dort</h2><p class="mute">${
 
 /* ---------- dawn ---------- */
 async function dawn(){
+ if(pw('montreur'))growlLoad().catch(()=>{});
  ambStop(3);
  const a=S.act,pairs=[];
  if(S.rust!=null&&S.rustNight<S.night){pairs.push([S.rust,'tetanos']);S.rust=null;}
@@ -1362,13 +1375,14 @@ async function dawn(){
  S.crow=a.crow??null;
  const dead=kill(pairs);
  const notes=[];
- const m=pw('montreur')&&who('montreur');
- if(m){const L=nb(m.id,-1),R=nb(m.id,1);notes.push([L,R].some(x=>x&&x.id!==m.id&&isWolf(x))?`L’ours de ${m.name} grogne : un loup est assis tout près de son maître !`:`L’ours de ${m.name} reste silencieux.`);}
+ const m=pw('montreur')&&who('montreur');let bearGrowls=false;
+ if(m){const L=nb(m.id,-1),R=nb(m.id,1);bearGrowls=[L,R].some(x=>x&&x.id!==m.id&&isWolf(x));notes.push(bearGrowls?`L’ours de ${m.name} grogne : un loup est assis tout près de son maître !`:`L’ours de ${m.name} reste silencieux.`);}
  if(S.crow!=null&&P(S.crow).alive)notes.push(`Le corbeau a désigné ${P(S.crow).name} : deux voix contre lui au prochain vote.`);
  if(S.mode==='tour'){const k=Object.keys(S.susp).filter(id=>P(+id).alive).sort((x,y)=>S.susp[y]-S.susp[x])[0];if(k!=null&&S.susp[k]>1)notes.push(`Pendant la nuit, ${S.susp[k]} villageois ont murmuré le nom de ${P(+k).name}.`);S.susp={};}
  const news=takeNews();if(news)notes.push(news);
  S.phase='dawn';S._loading=true;S.dawnDead=dead;S.dawnNotes=notes;S.next='debate';render();
  await say('Le jour se lève. Tout le monde se réveille et ouvre les yeux.');
+ if(bearGrowls)await growl();
  const fb=flav('dawn')+' '+(dead.length?deathText(dead):flav('safe'))+(notes.length?' '+notes.join(' '):'')+' '+flav('debate');
  const t=await narrate(`C'est le matin après la nuit ${S.night}. ${dead.length?`Annonce les morts de la nuit et révèle leur rôle : ${describe(dead)}.`:`Personne n'est mort cette nuit (ne dis pas pourquoi).`}${notes.length?` Annonce aussi, mot pour mot sur le fond : ${notes.join(' ')}`:''} Puis invite le village à débattre.`,fb);
  S._loading=false;S.dawnText=t;render();await say(t);
