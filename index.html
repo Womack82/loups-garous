@@ -455,11 +455,11 @@ let synthOK=false;
 document.addEventListener('pointerdown',()=>{try{const c=actx();if(c.state!=='running')c.resume();}catch(e){}
  if(!synthOK&&'speechSynthesis' in window){synthOK=true;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);}catch(e){}}},{capture:true});
 const gOn=()=>!!GKEY&&gFails<2;
-function gChunks(t,max=1200){if(t.length<=max)return [t];const out=[];let cur='';for(const s of t.match(/[^.!?…]+[.!?…]*\s*/g)||[t]){if((cur+s).length>max&&cur){out.push(cur);cur='';}cur+=s;}if(cur)out.push(cur);return out;}
+function gChunks(t,max=350){if(t.length<=max)return [t];const out=[];let cur='';for(const s of t.match(/[^.!?…]+[.!?…]*\s*/g)||[t]){if((cur+s).length>max&&cur){out.push(cur);cur='';}cur+=s;}if(cur)out.push(cur);return out;}
 async function gFetch(text,voice){
  const rate=Math.min(1.5,Math.max(.7,S.cfg.rate||1));
  const k=voice+'|'+rate+'|'+text;if(gCache.has(k))return gCache.get(k);
- const call=withRate=>{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),10000);return fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key='+encodeURIComponent(GKEY),{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json'},
+ const call=withRate=>{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),20000);return fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key='+encodeURIComponent(GKEY),{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json'},
   body:JSON.stringify({input:{text},voice:{languageCode:'fr-FR',name:'fr-FR-Chirp3-HD-'+voice},audioConfig:{audioEncoding:'MP3',...(withRate&&rate!==1?{speakingRate:rate}:{})}})}).finally(()=>clearTimeout(to));};
  let r=await call(gRateOK);
  if(r.status===400&&gRateOK&&rate!==1){gRateOK=false;r=await call(false);}
@@ -1115,8 +1115,8 @@ function syncNet(){
 const PS={code:(new URLSearchParams(location.search).get('salle')||'').toUpperCase(),name:'',priv:{},pub:{},joined:false,err:'',cur:null,curId:null,show:false};
 let plKey='';
 /* the narrator's text, without the voice, and the debate clock */
-function plCap(){const t=PS.joined&&!PS.kicked&&PS.pub.phase!=='end'?PS.pub.cap||'':'';
- if(!t){mc.classList.add('hide');return;}mc.classList.remove('hide');if($('#mctext').textContent!==t){$('#mctext').textContent=t;animIn($('#mctext'),'txt-in');}}
+/* player phones: no narrator bar, their screen already shows the same text */
+function plCap(){mc.classList.add('hide');}
 let plTick=null;
 function plTimer(){clearInterval(plTick);const tm=PS.pub.tm,el=$('#tm');if(!tm||!el)return;
  const show=()=>{const s=tm.end?Math.max(0,Math.round((tm.end-Date.now())/1000)):tm.left;el.textContent=fmt(s);};show();if(tm.end)plTick=setInterval(show,500);}
@@ -1267,7 +1267,7 @@ const remote=p=>S.mode==='online'&&!p.local;
 function askOne(id,pr){const p=P(id);
  if(remote(p))return askRemote(p,pr);
  if(S.mode==='tour'&&S.phase==='night')return new Promise(res=>{(TQ[id]=TQ[id]||[]).push({pr,res});});
- return askScreen(pr,S.mode==='online'?p.name:null);
+ return askScreen(pr,S.mode==='online'&&!pr.noGuard?p.name:null);
 }
 async function ask(ids,pr){ids=[].concat(ids);
  if((S.mode==='centre'||S.mode==='mj')&&ids.length>1){const a=await askScreen(pr);return ids.map(()=>a);}
@@ -1299,7 +1299,7 @@ function matesText(p){
 async function dealOnline(){
  S.ready={};render();
  say('Chacun va découvrir sa carte sur son téléphone. Cachez bien votre écran, et appuyez seulement quand personne ne peut le voir.');
- await Promise.all(S.players.map(p=>askOne(p.id,{kind:'info',head:p.name,title:'Ta carte est prête',text:'Tiens ton téléphone contre toi et vérifie que personne ne voit ton écran, puis appuie pour découvrir ta carte.',confirm:'Montrer ma carte'}).then(()=>askOne(p.id,{kind:'info',head:`${p.name}, voici ta carte`,card:p.role,fx:'card'+Date.now(),text:matesText(p),confirm:'J’ai retenu'})).then(()=>{S.ready[p.id]=true;render();})));
+ await Promise.all(S.players.map(p=>askOne(p.id,{kind:'info',noGuard:1,head:p.name,title:'Ta carte est prête',text:'Tiens ton téléphone contre toi et vérifie que personne ne voit ton écran, puis appuie pour découvrir ta carte.',confirm:'Montrer ma carte'}).then(()=>askOne(p.id,{kind:'info',noGuard:1,head:`${p.name}, voici ta carte`,card:p.role,fx:'card'+Date.now(),text:matesText(p),confirm:'J’ai retenu'})).then(()=>{S.ready[p.id]=true;render();})));
  startIntro();
 }
 async function startIntro(){
