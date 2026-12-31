@@ -132,6 +132,7 @@ body.ingame.host #scene .title{padding:0 60px}
 .lobbyqr{display:flex;flex-direction:column;gap:14px;align-items:center;margin-top:10px;text-align:center}
 #qr{background:var(--paper);padding:10px;border-radius:10px;line-height:0;border:1px solid var(--outline)}#qr:empty{display:none}
 .code{font-family:"DM Sans",system-ui,sans-serif;font-weight:700;font-size:40px;letter-spacing:10px;padding-left:10px;color:var(--primary);line-height:1}
+.pick .pkw{display:block;font-size:12px;font-weight:600;color:var(--blood,#B23A1E);margin-top:3px}.pick.sel .pkw{color:#FAF5EB;opacity:.9}
 .lobby{display:grid;gap:6px}
 .lp .grip{flex:none;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;padding:8px 6px 8px 0;font-size:22px;line-height:1;color:#8A8077}
 .lobby .lp{transition:transform .15s;border-radius:10px}.lobby .lp.drag{transition:none;position:relative;z-index:2;background:#FAF5EB;box-shadow:0 8px 20px -8px rgba(0,0,0,.45)}.lobby .lp.drag .grip{cursor:grabbing}.lp{display:flex;gap:6px;align-items:center}.card .lp button{min-width:44px;min-height:40px;padding:6px}
@@ -476,9 +477,11 @@ async function gFetch(text,voice){
  const buf=await new Promise((res,rej)=>actx().decodeAudioData(u.buffer,res,rej));
  if(gCache.size>40)gCache.delete(gCache.keys().next().value);gCache.set(k,buf);return buf;
 }
+/* iPhone can leave the sound stuck after a lock, a call or a switch of app: start a fresh one */
+async function freshCtx(){const wasOn=amb.on;amb.on=false;amb.nodes=[];amb.master=null;try{amb.ctx&&amb.ctx.close();}catch(e){}amb.ctx=null;gCache.clear();const C=actx();try{await Promise.race([C.resume(),new Promise(r=>setTimeout(r,700))]);}catch(e){}if(wasOn&&C.state==='running')ambStart();return C;}
 async function audioReady(){let C=actx();if(C.state==='running')return C;
  try{await Promise.race([C.resume(),new Promise(r=>setTimeout(r,700))]);}catch(e){}
- if(C.state!=='running'){/* iPhone can leave it stuck after a call or a switch of app: start a fresh one */const wasOn=amb.on;amb.on=false;amb.nodes=[];amb.master=null;try{C.close();}catch(e){}amb.ctx=null;C=actx();try{await Promise.race([C.resume(),new Promise(r=>setTimeout(r,700))]);}catch(e){}if(wasOn&&C.state==='running')ambStart();}
+ if(C.state!=='running')C=await freshCtx();
  if(C.state!=='running')throw new Error('son bloqué ('+C.state+')');return C;}
 /* Google's voice sounds the T of « nuit » (« nuit-t-et ») : it gets a spelling without the T, which sounds the same */
 const gSay=t=>t.replace(/\b([Nn])uit(s?)\b/g,'$1ui$2');
@@ -491,7 +494,9 @@ async function speakGoogle(text,voice){
   for(let i=0;i<parts.length;i++){
    const buf=await next;if(tok!==sayTok)return;
    if(i+1<parts.length)next=gFetch(parts[i+1],voice);
-   await new Promise(res=>{const C=actx();try{C.resume();}catch(e){}const s=C.createBufferSource();s.buffer=buf;s.connect(C.destination);gSrc=s;let done=false;const fin=()=>{if(done)return;done=true;clearTimeout(t);if(sayWake===fin)sayWake=null;res();};const t=setTimeout(fin,buf.duration*1000+2500);sayWake=fin;s.onended=fin;s.start();});
+   await new Promise((res,rej)=>{const C=actx();try{C.resume();}catch(e){}const s=C.createBufferSource();s.buffer=buf;s.connect(C.destination);gSrc=s;let done=false;const fin=()=>{if(done)return;done=true;clearTimeout(t);clearTimeout(w);if(sayWake===fin)sayWake=null;res();};const t=setTimeout(fin,buf.duration*1000+2500);sayWake=fin;s.onended=fin;const t0=C.currentTime;s.start();
+    /* the clock of a silent, stuck context does not move */
+    const w=setTimeout(()=>{if(done||buf.duration<1.5)return;if(C.currentTime-t0<.3){done=true;clearTimeout(t);if(sayWake===fin)sayWake=null;try{s.stop();}catch(e){}rej(new Error('son bloqué (horloge arrêtée)'));}},1500);});
    gSrc=null;if(tok!==sayTok)return;
   }
   gFails=0;
@@ -515,7 +520,8 @@ async function say(text){
  cap(text);hush();
  if(!S.cfg.audio||S.mode==='mj'||window.LG_MUTE)return;
  const v=S.cfg.voice||'';
- if(gOn()&&(v.startsWith('g:')||!v)){try{return await speakGoogle(text,v.slice(2)||GDEF);}catch(e){gFails++;S.gErr=String(e&&e.message||e);console.warn(e);gNote();}}
+ if(gOn()&&(v.startsWith('g:')||!v)){try{return await speakGoogle(text,v.slice(2)||GDEF);}catch(e0){let e=e0;
+  if(/bloqué/.test(e0&&e0.message||'')){const tk=sayTok;try{await freshCtx();if(tk!==sayTok)return;return await speakGoogle(text,v.slice(2)||GDEF);}catch(e1){e=e1;}}gFails++;S.gErr=String(e&&e.message||e);console.warn(e);gNote();}}
  const useClaude=tts&&(v.startsWith('c:')||(!v&&!frVoices.length));
  if(useClaude){
   try{speakState(true);const cv=v.slice(2);await tts.speak(text,{language:'fr',rate:Math.min(1.5,Math.max(.7,S.cfg.rate||1)),...(cv&&cv!=='default'?{voice:cv}:{})});}
@@ -902,7 +908,10 @@ function render(){
  if(S.phase==='setup'&&!CUR)bindSetup();
  if(S.mode==='mj'&&!['setup','deal'].includes(S.phase))$('#main').insertAdjacentHTML('beforeend',`<div class="card"><button data-a="mjroles">${S.showRoles?'Cacher les rôles':'Voir les rôles de tous (maître du jeu)'}</button>${S.showRoles?`<table style="margin-top:10px"><tbody>${S.players.map(p=>`<tr><td>${esc(p.name)}${S.lovers.includes(p.id)?' ♥':''}${S.charmed.includes(p.id)?' (charmé)':''}</td><td class="${isWolf(p)?'loups':''}">${esc(rname(p))}${p.infected?' (infecté)':''}</td><td class="${p.alive?'alive':'mute'}">${p.alive?'En vie':'Mort'}</td></tr>`).join('')}</tbody></table>`:''}</div>`);
  if(S.step==='lobby'&&S.phase==='setup')drawQR();
- if(S.mode==='online'&&!(CUR&&!CUR.hidden)){S.screen=MIRROR.includes(S.phase)?mirrorHTML():'';S.elims=S.phase==='elim'?mirrorElims():null;}
+ if(S.mode==='online'){
+  /* while the narrating phone shows its owner's own question, the others still get the live public page (vote count…) */
+  if(!(CUR&&!CUR.hidden)){S.screen=MIRROR.includes(S.phase)?mirrorHTML():'';S.elims=S.phase==='elim'?mirrorElims():null;}
+  else if(MIRROR.includes(S.phase)&&S.phase!=='elim'&&V[S.phase]){try{const d=document.createElement('div');d.innerHTML=V[S.phase]();S.screen=strip(d);}catch(e){}}}
  syncNet();
  keepAwake(S.phase!=='setup');syncDup();
  if(!IS_PLAYER){if(S.phase==='end')dropSave();else if(SAVE_PH.includes(S.phase)&&!S._loading&&!CUR)saveGame('screen');}
@@ -1182,6 +1191,7 @@ ${PS.err?`<p class="warn">${esc(PS.err)}</p>`:''}<p></p><div class="row" style="
    try{localStorage.setItem('lg-name',PS.name);await NET.join(PS.code,PS.name);PS.joined=true;PS.err='';}catch(e){PS.err=String(e.message||e);}renderPlayer();};
   return;}
  if(pr){if(PS.curId!==pr.id){PS.curId=pr.id;PS.cur={pr,st:{sel:[],extra:false},done:a=>{PS.cur=null;NET.answer({...a,id:pr.id});m.innerHTML=`<div class="card reveal"><p class="mute">Réponse envoyée.</p></div>`;}};if(navigator.vibrate)try{navigator.vibrate(pr.buzz?[250,120,250]:60);}catch(e){}}
+  else if(PS.cur)PS.cur.pr=pr;
   if(PS.cur){m.innerHTML=curHTML(PS.cur);return;}}
  else{PS.cur=null;PS.curId=null;}
  const ph=PS.pub.phase;
@@ -1205,8 +1215,9 @@ ${PS.err?`<p class="warn">${esc(PS.err)}</p>`:''}<p></p><div class="row" style="
  const night=ph==='night';
  m.innerHTML=`<div class="card reveal">
 ${info.alive?`<h2>${night?'La nuit est tombée':'Le village est réveillé'}</h2><p>${night?'Ferme les yeux. Quand ton rôle est appelé, ouvre-les et regarde ton téléphone.':'Écoute le maître du jeu et débats avec les autres.'}</p>`:`<h2>Tu es mort</h2><p>Tu peux suivre la suite en silence, sans rien révéler.</p>`}
-<div style="text-align:center;margin-top:10px"><button class="main big" id="hold">${PS.show?'Cacher ma carte':'Voir ma carte'}</button></div>
-${PS.show?`<div style="margin-top:18px">${art(info.role,'big')}<h2>${esc(info.rn)}</h2><p>${esc(ROLES[info.role]?.d||'')}</p>${info.mates?`<p class="warn">${esc(info.mates)}</p>`:''}${info.note?`<p class="warn">${esc(info.note)}</p>`:''}</div>`:''}
+</div>
+<div class="card" style="text-align:center"><button class="main big" id="hold">${PS.show?'Cacher ma carte':'Voir ma carte'}</button>
+${PS.show?`<div style="margin-top:18px;text-align:left">${art(info.role,'big')}<h2>${esc(info.rn)}</h2><p>${esc(ROLES[info.role]?.d||'')}</p>${info.mates?`<p class="warn">${esc(info.mates)}</p>`:''}${info.note?`<p class="warn">${esc(info.note)}</p>`:''}</div>`:''}
 </div>
 ${villageHTML()}`;
  $('#hold').onclick=()=>{PS.show=!PS.show;renderPlayer();};
@@ -1236,14 +1247,16 @@ function promptHTML(pr,st){
  const hint=!IS_PLAYER&&S.mode==='mj'&&S.phase==='night'&&!pr.read?(pr.kind==='pick'?'<p class="mute" style="font-size:13px">Touchez le choix que le joueur vous désigne en silence.</p>':pr.kind==='choice'?'<p class="mute" style="font-size:13px">Montrez les choix au joueur et touchez celui qu’il désigne.</p>':'<p class="mute" style="font-size:13px">Montrez discrètement cet écran au joueur.</p>'):'';
  let body='';
  if(pr.kind==='pick'){const n=pr.n||1;
-  body=`<div class="grid">${(pr.options||[]).map(o=>`<button class="pick${st.sel.includes(o.v)?' sel':''}" data-pp="${o.v}">${esc(o.label)}</button>`).join('')}</div>`
+  const pk=pr.pack,ok=!pk||(pk.agree!==-1&&pk.agree!=null&&st.sel[0]===pk.agree);
+  body=`<div class="grid">${(pr.options||[]).map(o=>`<button class="pick${st.sel.includes(o.v)?' sel':''}" data-pp="${o.v}">${esc(o.label)}${pk&&pk['k'+o.v]?`<small class="pkw">${esc(pk['k'+o.v])}</small>`:''}</button>`).join('')}</div>`
+  +(pk&&pk.n>1?`<p class="${ok?'':'mute'}" style="margin:12px 0 0;font-size:14px">${ok?'Tous les loups sont d’accord.':'« '+esc(pr.confirm||'Valider')+' » s’active quand tous les loups ont touché le même nom.'}</p>`:'')
   +(pr.extra?`<label class="row" style="gap:8px;margin:14px 0 0"><input type="checkbox" id="pextra" style="width:22px;height:22px"${st.extra?' checked':''}> ${esc(pr.extra)}</label>`:'')
-  +`<p></p><div class="row" style="justify-content:center"><button class="main" data-pc${st.sel.length===n?'':' disabled'}>${esc(pr.confirm||'Valider')}</button>${pr.none?`<button data-pn>${esc(pr.none)}</button>`:''}</div>`;}
+  +`<p></p><div class="row" style="justify-content:center"><button class="main" data-pc${st.sel.length===n&&ok?'':' disabled'}>${esc(pr.confirm||'Valider')}</button>${pr.none?`<button data-pn>${esc(pr.none)}</button>`:''}</div>`;}
  else if(pr.kind==='choice')body=`<div class="row" style="justify-content:center">${pr.buttons.map((b,i)=>`<button class="${i?'':'gold'}" data-pb="${i}">${esc(b.label)}</button>`).join('')}</div>`;
  else body=`<div style="text-align:center"><button class="main big" data-pc>${esc(pr.confirm||'J’ai compris')}</button></div>`;
  const top=!pr.card&&pr.title&&rk?`<div class="ph">${art(rk)}<div>${pr.head?`<p class="mute" style="font-size:13px">${esc(pr.head)}</p>`:''}<h2>${esc(pr.title)}</h2></div></div>`
   :`${pr.head?`<p class="mute">${esc(pr.head)}</p>`:''}${card}${pr.title&&!pr.card?`<h2>${esc(pr.title)}</h2>`:''}`;
- return `<div class="card ${ccls(pr.card||rk)}${pr.kind==='pick'||rk&&!pr.card?'':' reveal'}"${pr.fx?` data-fx="${esc(pr.fx)}"`:''}>${top}${read}${hint}${pr.text?`<p class="big">${esc(pr.text)}</p>`:''}${pr.note?`<p class="warn">${esc(pr.note)}</p>`:''}${body}</div>`;
+ return `<div class="card ${ccls(pr.card||rk)}${pr.kind==='pick'||rk&&!pr.card?'':' reveal'}"${pr.fx?` data-fx="${esc(pr.fx)}"`:''}>${top}${read}${hint}${pr.text?`<p class="big">${esc(pr.text)}</p>`:''}${(pr.roles||[]).length?`<div style="display:grid;gap:8px;margin:0 0 14px">${pr.roles.map(k=>ROLES[k]?`<div class="dk" style="text-align:left">${art(k)}<div><b>${esc(ROLES[k].n)}</b><span>${esc(ROLES[k].s)}</span></div></div>`:'').join('')}</div>`:''}${pr.note?`<p class="warn">${esc(pr.note)}</p>`:''}${body}</div>`;
 }
 const guardHTML=g=>`<div class="card reveal"><h2>${esc(g)}</h2><p>${esc(S.phase==='night'?'Prends l’appareil. Les autres gardent les yeux fermés.':'Prends l’appareil et regarde-le discrètement.')}</p><button class="main big" data-pg>Je suis ${esc(g)}</button></div>`;
 function curHTML(c){return c.guard?guardHTML(c.guard):promptHTML(c.pr,c.st);}
@@ -1254,7 +1267,9 @@ function promptClick(e,c,redraw){
  const ex=document.getElementById('pextra');if(ex)c.st.extra=ex.checked;
  if(t.hasAttribute('data-pg')){c.guard=null;redraw();return true;}
  if(t.hasAttribute('data-pp')){const raw=t.dataset.pp,v=isNaN(+raw)?raw:+raw,n=c.pr.n||1;
-  if(c.st.sel.includes(v))c.st.sel=c.st.sel.filter(x=>x!==v);else{c.st.sel.push(v);if(c.st.sel.length>n)c.st.sel.shift();}redraw();return true;}
+  if(c.st.sel.includes(v))c.st.sel=c.st.sel.filter(x=>x!==v);else{c.st.sel.push(v);if(c.st.sel.length>n)c.st.sel.shift();}
+  if(c.pr.pack){if(IS_PLAYER)NET.answer({id:c.pr.id,live:[...c.st.sel]});else{const me=S.players.find(x=>x.local);if(me)packSet(me.id,c.st.sel);}}
+  redraw();return true;}
  const fin=a=>!IS_PLAYER&&c.pr.kind!=='info'?undoable('Choix validé',()=>c.done(a)):c.done(a);
  if(t.hasAttribute('data-pn'))fin({v:[]});
  else if(t.hasAttribute('data-pb'))fin({v:c.pr.buttons[+t.dataset.pb].v});
@@ -1284,19 +1299,29 @@ function botAnswer(uid,pr,id){
   while(sel.length<n){const v=pick(o);if(!sel.includes(v))sel.push(v);}
   if(BOT_T[key]==null)BOT_T[key]=sel[0];a={v:sel,extra:false};}
  else a={v:true,extra:false};
+ if(pr.pack&&a.v){const bp=S.players.find(x=>x.uid===uid);if(bp)packSet(bp.id,a.v);}
  setTimeout(()=>onAnswer(uid,{...a,id}),window.LG_FAST?150:1500+Math.random()*3000);
 }
 async function addBots(){
  if(!BOTS||!NET.db)return;const t=Date.now();
  for(let i=1;i<=BOTS;i++)await NET.ref(`players/bot-${i}`).set({name:'Bot '+i,t:t+i});
 }
-function onAnswer(uid,a){const w=WAIT[uid];if(!w||!a||a.id!==w.id)return;delete WAIT[uid];NET.setPrompt(uid,null);NET.clearAns(uid);w.res(a);}
+/* online wolves: every wolf sees live which name the others touched; « Dévorer » only works once they all touched the same name */
+let PACK=null;
+function packSet(id,sel){if(!PACK||!PACK.ids.includes(id))return;PACK.sel[id]=[].concat(sel||[]);
+ const by={};PACK.ids.forEach(i=>{const v=(PACK.sel[i]||[])[0];if(v!=null)(by['k'+v]=by['k'+v]||[]).push(P(i).name);});
+ const vs=PACK.ids.map(i=>(PACK.sel[i]||[])[0]);const agree=vs.every(v=>v!=null&&v===vs[0])?vs[0]:-1;
+ const view={agree,n:PACK.ids.length};Object.keys(by).forEach(k=>view[k]=by[k].join(', '));PACK.pr.pack=view;
+ PACK.ids.forEach(i=>{const p=P(i);const w=p.uid&&WAIT[p.uid];if(w&&w.pr===PACK.pr)NET.setPrompt(p.uid,{...w.pr,id:w.id});});
+ if(CUR&&CUR.pr===PACK.pr)render();}
+function onAnswer(uid,a){const w=WAIT[uid];if(!w||!a||a.id!==w.id)return;
+ if(a.live){const lp=S.players.find(x=>x.uid===uid);if(lp)packSet(lp.id,a.live);return;}delete WAIT[uid];NET.setPrompt(uid,null);NET.clearAns(uid);w.res(a);}
 function cancelRemote(){for(const uid in WAIT){const w=WAIT[uid];delete WAIT[uid];NET.setPrompt(uid,null);w.res({v:null,cancel:true});}}
 const remote=p=>S.mode==='online'&&!p.local;
 function askOne(id,pr){const p=P(id);
  if(remote(p))return askRemote(p,pr);
  if(S.mode==='tour'&&S.phase==='night')return new Promise(res=>{(TQ[id]=TQ[id]||[]).push({pr,res});});
- return askScreen(pr,S.mode==='online'&&!pr.noGuard?p.name:null);
+ return askScreen(pr,null);/* no « Je suis … » screen: the narrating phone shows its owner's questions directly */
 }
 async function ask(ids,pr){ids=[].concat(ids);
  if((S.mode==='centre'||S.mode==='mj')&&ids.length>1){const a=await askScreen(pr);return ids.map(()=>a);}
@@ -1321,6 +1346,8 @@ function startGame(){
  render();say(`Je vais distribuer les rôles. ${S.players[0].name}, prends l'appareil, et que personne d'autre ne regarde.`);
 }
 function matesText(p){
+ /* the wolves meet during the first night, not at the deal */
+ if(isWolf(p)&&!S.night)return 'Tu découvriras les autres loups pendant la première nuit.';
  if(isWolf(p)){const m=S.players.filter(x=>x.alive&&isWolf(x)&&x.id!==p.id).map(x=>x.name);return m.length?'Les autres loups : '+m.join(', '):'Tu es le seul loup. Bonne chasse.';}
  if(p.role==='soeur'||p.role==='frere'){const m=S.players.filter(x=>x.role===p.role&&x.id!==p.id).map(x=>x.name);return (p.role==='soeur'?'Ta sœur : ':'Tes frères : ')+m.join(', ');}
  return '';
@@ -1376,7 +1403,9 @@ const STEPROLE={voleur:'voleur',cupidon:'cupidon',enfant:'enfant',chienloup:'chi
 const STEPNAME={secret:'Le message de la nuit',voleur:'Le voleur',cupidon:'Cupidon',amoureux:'Les amoureux',enfant:'L’enfant sauvage',chienloup:'Le chien-loup',soeurs:'Les deux sœurs',freres:'Les trois frères',salvateur:'Le salvateur',voyante:'La voyante',renard:'Le renard',loups:'Les loups-garous',infecte:'Le joueur infecté',gml:'Le grand méchant loup',loupblanc:'Le loup blanc',sorciere:'La sorcière',flute:'Le joueur de flûte',charmes:'Les charmés',corbeau:'Le corbeau'};
 function buildQueue(){
  const q=[],n1=S.night===1;
- const add=(s,c=true)=>{if(c)q.push(s);};
+ /* a role whose every holder died with the card shown to all is no longer called: everybody knows it is gone */
+ const gone=s=>{const r=STEPROLE[s];if(!r)return false;const ps=S.players.filter(p=>p.role===r);return ps.length>0&&ps.every(p=>!p.alive&&!p.hidden);};
+ const add=(s,c=true)=>{if(c&&!gone(s))q.push(s);};
  const on=S.mode==='online';
  add('cupidon',n1&&has('cupidon'));add('amoureux',!on&&n1&&has('cupidon'));
  add('enfant',n1&&has('enfant'));add('chienloup',n1&&has('chienloup'));
@@ -1401,9 +1430,9 @@ function isDummy(s){
 const NH=()=>S.mode==='centre'||S.mode==='mj'?`Nuit ${S.night} · les autres gardent les yeux fermés`:`Nuit ${S.night}`;
 const STEP={
  async voleur(){const v=who('voleur');const both=S.reserve.every(k=>WOLFROLES.includes(k));
-  const r=await ask1(v.id,{kind:'choice',head:NH(),title:'Le voleur',text:`Les deux cartes cachées au centre : ${S.reserve.map(k=>ROLES[k].n).join(' et ')}.`,note:both?'Deux loups : tu dois en prendre un.':'',buttons:[...S.reserve.map((k,i)=>({v:i,label:'Prendre : '+ROLES[k].n})),...(both?[]:[{v:-1,label:'Garder ma carte'}])]});
+  const r=await ask1(v.id,{kind:'choice',head:NH(),title:'Le voleur',text:`Les deux cartes cachées au centre : ${S.reserve.map(k=>ROLES[k].n).join(' et ')}.`,roles:[...new Set(S.reserve)],note:both?'Deux loups : tu dois en prendre un.':'',buttons:[...S.reserve.map((k,i)=>({v:i,label:'Prendre : '+ROLES[k].n})).filter((b,i)=>S.reserve.indexOf(S.reserve[i])===i),...(both?[]:[{v:-1,label:'Garder ma carte'}])]});
   if(r>=0){const nr=S.reserve[r];S.reserve[r]='voleur';v.role=nr;if(S.mode!=='online')say('Voici ta nouvelle carte. Retiens-la bien.');await ask1(v.id,{kind:'info',head:'Ta nouvelle carte',card:nr,fx:'vol'+Date.now(),text:matesText(v)});}},
- async cupidon(){const c=who('cupidon');S.lovers=await ask1(c.id,{kind:'pick',head:NH(),title:'Cupidon',text:'Choisis les deux amoureux.',options:opts(alive()),n:2,confirm:'Unir ces deux cœurs'});},
+ async cupidon(){const c=who('cupidon');S.lovers=await ask1(c.id,{kind:'pick',head:NH(),title:'Cupidon',text:'Choisis les deux amoureux.',note:'Si l’un des deux meurt, l’autre mourra aussi, de chagrin.',options:opts(alive()),n:2,confirm:'Unir ces deux cœurs'});},
  async amoureux(){
   await ask(S.lovers,{kind:'info',head:NH(),title:'Les amoureux',text:`${P(S.lovers[0]).name} et ${P(S.lovers[1]).name} sont liés pour la vie. Votre but : survivre ensemble, quitte à trahir votre camp.`,confirm:'Nous nous sommes reconnus'});},
  async enfant(){const c=who('enfant');S.mentor=(await ask1(c.id,{kind:'pick',head:NH(),title:'L’enfant sauvage',text:'Choisis ton modèle. S’il meurt, tu deviendras loup-garou.',options:opts(alive().filter(p=>p.id!==c.id)),confirm:'Choisir ce modèle'}))[0];},
@@ -1424,7 +1453,9 @@ const STEP={
   if(S.mode==='centre'||S.mode==='mj'){victim=(await ask1(W[0].id,{kind:'pick',head:NH(),title:'Les loups-garous',text:`Loups : ${names}. Mettez-vous d’accord en silence.`,options:opts(T),confirm:'Dévorer'}))[0];}
   else{let note='';
    for(let round=1;round<=(S.mode==='online'?3:1);round++){
-    const ans=await ask(W.map(p=>p.id),{kind:'pick',head:NH(),title:'Les loups-garous',text:`Loups : ${names}. Choisissez votre victime.${S.mode==='tour'?' En cas de désaccord, la victime la plus désignée l’emporte (tirage au sort si égalité).':' Il faut être d’accord.'}`,note,options:opts(T),confirm:'Dévorer'});
+    const wpr={kind:'pick',head:NH(),title:'Les loups-garous',text:`Loups : ${names}. Choisissez votre victime.${S.mode==='tour'?' En cas de désaccord, la victime la plus désignée l’emporte (tirage au sort si égalité).':' Touchez tous le même nom.'}`,note,options:opts(T),confirm:'Dévorer'};
+    if(S.mode==='online'){wpr.pack={agree:-1,n:W.length};PACK={ids:W.map(p=>p.id),sel:{},pr:wpr};}
+    let ans;try{ans=await ask(W.map(p=>p.id),wpr);}finally{PACK=null;}
     const c={};ans.forEach(a=>{const v=a.v&&a.v[0];if(v!=null)c[v]=(c[v]||0)+1;});
     const top=Math.max(...Object.values(c));const best=Object.keys(c).filter(k=>c[k]===top).map(Number);
     victim=rnd(best);if(best.length===1&&top===W.length)break;
@@ -1451,11 +1482,11 @@ const STEP={
  async secret(){/* everyone reads a message of the same shape, so nobody can tell who was concerned */
   const ch=S.charmed.filter(id=>P(id).alive);
   await Promise.all(alive().map(p=>{const L=[];
-   if(S.night===1&&S.lovers.includes(p.id))L.push(`Cupidon t’a choisi : tu es amoureux de ${P(S.lovers.find(x=>x!==p.id)).name}. Survivez ensemble, même contre votre camp.`);
+   if(S.night===1&&S.lovers.includes(p.id)){const ln=P(S.lovers.find(x=>x!==p.id)).name;L.push(`Cupidon t’a choisi : tu es amoureux de ${ln}. Survivez ensemble, même contre votre camp. Ne regarde pas ${ln}, pour ne pas attirer l’attention.`);}
    if(S.act.infect===p.id)L.push('Le père des loups t’a infecté : tu es maintenant loup-garou. Tu gardes ton rôle, mais tu te réveilles avec les loups.');
    if(ch.includes(p.id)){const o=ch.filter(x=>x!==p.id).map(x=>P(x).name);L.push(`Le joueur de flûte t’a envoûté${o.length?', comme '+o.join(', '):''}. Ne le dis à personne.`);}
    if(!L.length)L.push('La nuit n’a rien changé pour toi. Garde bien ton secret, comme tous les autres.');
-   return askOne(p.id,{kind:'info',head:NH(),title:'Message de la nuit',buzz:1,text:L.join(' ')+' Referme les yeux.',confirm:'Je referme les yeux'});}));},
+   return askOne(p.id,{kind:'info',head:NH(),title:'Message de la nuit',buzz:1,text:L.join(' ')+(/attirer l’attention/.test(L.join(' '))?'':' Ne regarde personne, pour ne pas attirer l’attention.')+' Referme les yeux.',confirm:'Je referme les yeux'});}));},
  async corbeau(){const c=who('corbeau');const r=await ask1(c.id,{kind:'pick',head:NH(),title:'Le corbeau',text:'Désigne un joueur : il aura deux voix contre lui au prochain vote.',options:opts(alive().filter(p=>p.id!==c.id)),none:'Personne',confirm:'Désigner'});if(r&&r.length)S.act.crow=r[0];}
 };
 async function sib(r,t){await ask(S.players.filter(p=>p.role===r&&p.alive).map(p=>p.id),{kind:'info',head:NH(),title:t,text:S.players.filter(p=>p.role===r).map(p=>p.name).join(', ')+' : vous pouvez vous faire confiance.',confirm:'Nous nous sommes reconnus'});}
@@ -1574,7 +1605,7 @@ V.elim=()=>{const id=S.elimQ[S.elimI],p=P(id);const hid=p.hidden;const camp=hid?
 <div class="eface"><img src="img/dos.jpg" alt=""></div>
 <div class="eface efront">${hid?'<img src="img/dos.jpg" alt="">':`<img class="eport" src="${IMG(p.role)||'img/dos.jpg'}" alt="${esc(ROLES[p.role].n)}">`}<div class="estamp">Éliminé</div></div></div></button>
 <div class="ecopy">${hid?'<p class="was">Son rôle reste secret.</p>':`<p class="was">Son véritable rôle était</p><p class="rn">${esc(rname(p))}</p><p class="fl">${esc(ELIM_FLAV[camp]||ELIM_FLAV.village)}</p>`}</div>
-<div class="acts"><button class="main big" data-a="elimnext">Continuer</button><button class="re" data-a="elimreplay">Rejouer l’animation</button></div></div>`;};
+<div class="acts"><button class="main big" data-a="elimnext">Continuer</button></div></div>`;};
 function startElim(){if(!S.dawnDead||!S.dawnDead.length)return afterDeaths();S.elimQ=[...S.dawnDead];S.elimI=0;elimKey='';S.phase='elim';render();scrollTo(0,0);sayElim();}
 function sayElim(){const p=P(S.elimQ[S.elimI]);say(p.hidden?`${p.name} quitte ${S.village}. Son rôle reste secret.`:`${p.name} quitte ${S.village}. Son véritable rôle était : ${rname(p)}.`);}
 /* ---------- day ---------- */
