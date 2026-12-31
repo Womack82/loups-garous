@@ -996,12 +996,15 @@ const NET={db:null,uid:null,code:null,_init:null,
    await loadScript(base+'firebase-app-compat.js');
    await loadScript(base+'firebase-auth-compat.js');
    await loadScript(base+'firebase-database-compat.js');
-   firebase.initializeApp(FBC.config);
-   if(FBC.emulator){firebase.auth().useEmulator(FBC.emulator.auth);firebase.database().useEmulator(FBC.emulator.host,FBC.emulator.port);}
-   /* test grid (test.html): each frame is a separate player, so it must not share the saved sign-in */
-   if(window.self!==window.top&&/[?&]grille=1/.test(location.search))await firebase.auth().setPersistence(firebase.auth.Auth.Persistence.NONE);
-   const cred=await firebase.auth().signInAnonymously();
-   this.uid=cred.user.uid;this.db=firebase.database();
+   /* test grid (test.html): each frame is a separate player, so it gets its own Firebase app and a sign-in kept nowhere,
+      never the one this browser already saved */
+   const grid=window.self!==window.top&&/[?&]grille=1/.test(location.search);
+   const app=grid?firebase.initializeApp(FBC.config,'grille-'+Math.random().toString(36).slice(2)):firebase.initializeApp(FBC.config);
+   const auth=app.auth(),db=app.database();
+   if(FBC.emulator){auth.useEmulator(FBC.emulator.auth);db.useEmulator(FBC.emulator.host,FBC.emulator.port);}
+   if(grid)await auth.setPersistence(firebase.auth.Auth.Persistence.NONE);
+   const cred=await auth.signInAnonymously();
+   this.uid=cred.user.uid;this.db=db;
   })();
  },
  ref(p){return this.db.ref(`rooms/${this.code}/${p}`);},
