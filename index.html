@@ -1000,7 +1000,7 @@ const NET={db:null,uid:null,code:null,_init:null,
  answer(a){this.ref(`ans/${this.uid}`).set(a);}
 };
 async function hostRoom(){
- if(!S.code){S.code=await NET.create();}
+ if(!S.code){S.code=await NET.create();addBots().catch(e=>console.warn(e));}
  S.order=S.order||[];S.roomPlayers=S.roomPlayers||{};
 }
 function onRoomPlayers(v){
@@ -1139,7 +1139,30 @@ function askScreen(pr,guard){const job=SQ.then(()=>new Promise(res=>{CUR={pr,st:
 /* tour mode: questions wait in each player's queue until the device reaches them */
 let TQ={};
 const WAIT={};let PID=0;
-function askRemote(p,pr){const id=(++PID)+'-'+Date.now();return new Promise(res=>{WAIT[p.uid]={id,res,pr};NET.setPrompt(p.uid,{...pr,id});});}
+function askRemote(p,pr){const id=(++PID)+'-'+Date.now();return new Promise(res=>{WAIT[p.uid]={id,res,pr};NET.setPrompt(p.uid,{...pr,id});if(isBot(p.uid))botAnswer(p.uid,pr,id);});}
+/* test mode (?bots=N on the narrating device): fake players that join the room and answer at random */
+const BOTS=Math.min(20,Math.max(0,parseInt(new URLSearchParams(location.search).get('bots'))||0));
+const BOT_T={};
+const isBot=u=>typeof u==='string'&&u.startsWith('bot-');
+function botAnswer(uid,pr,id){
+ const pick=a=>a[Math.floor(Math.random()*a.length)];
+ let a;
+ if(pr.kind==='choice'&&pr.buttons&&pr.buttons.length)a={v:pick(pr.buttons).v};
+ else if(pr.kind==='pick'){const all=(pr.options||[]).map(x=>x.v);
+  /* the real players are never targeted, so the tester sees the whole game */
+  const safe=all.filter(v=>{try{return isBot(P(v).uid);}catch(e){return true;}});
+  const o=safe.length?safe:all;const n=Math.min(pr.n||1,o.length);const sel=[];
+  /* the bots agree on one target per question, so two real votes can never decide alone */
+  const key=pr.title+'|'+S.night;if(BOT_T[key]!=null&&o.includes(BOT_T[key]))sel.push(BOT_T[key]);
+  while(sel.length<n){const v=pick(o);if(!sel.includes(v))sel.push(v);}
+  if(BOT_T[key]==null)BOT_T[key]=sel[0];a={v:sel,extra:false};}
+ else a={v:true,extra:false};
+ setTimeout(()=>onAnswer(uid,{...a,id}),window.LG_FAST?150:1500+Math.random()*3000);
+}
+async function addBots(){
+ if(!BOTS||!NET.db)return;const t=Date.now();
+ for(let i=1;i<=BOTS;i++)await NET.ref(`players/bot-${i}`).set({name:'Bot '+i,t:t+i});
+}
 function onAnswer(uid,a){const w=WAIT[uid];if(!w||!a||a.id!==w.id)return;delete WAIT[uid];NET.setPrompt(uid,null);NET.clearAns(uid);w.res(a);}
 function cancelRemote(){for(const uid in WAIT){const w=WAIT[uid];delete WAIT[uid];NET.setPrompt(uid,null);w.res({v:null,cancel:true});}}
 const remote=p=>S.mode==='online'&&!p.local;
