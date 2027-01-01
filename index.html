@@ -339,6 +339,7 @@ body.isnight #hvil .card{background:var(--paper);color:var(--ink);border-color:v
 body.locked #main{pointer-events:none}
 /* rôles de la partie */
 #rolelist{display:grid;gap:8px;max-height:58vh;overflow:auto;margin:0 0 14px}
+#alllist{display:flex;flex-direction:column;gap:8px;max-height:62vh;overflow:auto;margin:0 0 14px}#alllist h3{margin:10px 0 0;font:22px/1.1 "Pirata One",serif}#alllist .dk div{display:flex;flex-direction:column}#alllist .dk span{font-size:14px;color:#3D3935}
 #rolelist .dk div{display:flex;flex-direction:column}#rolelist .dk span{font-size:14px;color:#3D3935}
 #cfgsheet #rolesbtn{margin-top:4px}
 /* pas de bandeau du maître du jeu pendant la distribution */
@@ -406,9 +407,11 @@ body.player #mcrep,body.player #mcstop,body.player .novoice{display:none!importa
 <div class="srow gonly"><span>Musique d’ambiance</span><button id="mcmus" aria-pressed="true">Activée</button></div>
 <div class="srow gonly"><label for="cfgvol">Volume de la musique</label><input type="range" id="cfgvol" min="0" max="1" step="0.05" style="width:45%;padding:0;accent-color:var(--seer)"></div>
 <button id="rolesbtn" class="gonly">Les rôles de la partie</button>
+<button id="allbtn">Découvrir tous les rôles</button>
 <button id="endask" class="danger gonly">Terminer la partie</button>
-<button id="cfgclose">Fermer</button><p id="ver">Version 1.0 · 01.01.2027</p></div>
+<button id="cfgclose">Fermer</button><p id="ver">Version 1.1 · 01.01.2027</p></div>
 <div id="cfgroles" hidden><h2>Les rôles de la partie</h2><div id="rolelist"></div><button id="rolesback">Retour</button></div>
+<div id="cfgall" hidden><h2>Tous les rôles</h2><div id="alllist"></div><button id="allback">Retour</button></div>
 <div id="cfgend" hidden><h2>Terminer la partie ?</h2><p>La partie en cours s’arrête et vous revenez à l’accueil. Les prénoms et les réglages sont gardés.</p>
 <button id="endno">Continuer la partie</button><button id="endyes" class="danger solid">Oui, terminer</button></div>
 <div id="cfghome" hidden><h2>Revenir à l’accueil ?</h2><p id="homeq"></p>
@@ -696,7 +699,7 @@ function ambStop(fade=2){
 function musBtn(){const b=$('#mcmus');b.setAttribute('aria-pressed',!!S.cfg.music);b.textContent=S.cfg.music?'Activée':'Coupée';}
 $('#mcmus').onclick=()=>{S.cfg.music=!S.cfg.music;if(S.cfg.music){if(S.phase==='night')ambStart();}else ambStop(.8);musBtn();};
 /* settings sheet (wheel at the top right, host device during a game) */
-function cfgOpen(){if(!IS_PLAYER)musBtn();$('#cfghome').hidden=true;$('#cfgroles').hidden=true;$('#cfgvol').value=S.cfg.vol;$('#cfgmain').hidden=false;$('#cfgend').hidden=true;$('#cfgsheet').hidden=false;if(!document.body.matches('.ingame.host'))return $('[data-lang][aria-pressed=true]').focus();$('#mcstop').focus();if(S.mode==='mj')$('#mcmus').focus();}
+function cfgOpen(){if(!IS_PLAYER)musBtn();$('#cfghome').hidden=true;$('#cfgroles').hidden=true;$('#cfgall').hidden=true;$('#cfgvol').value=S.cfg.vol;$('#cfgmain').hidden=false;$('#cfgend').hidden=true;$('#cfgsheet').hidden=false;if(!document.body.matches('.ingame.host'))return $('[data-lang][aria-pressed=true]').focus();$('#mcstop').focus();if(S.mode==='mj')$('#mcmus').focus();}
 function cfgClose(){$('#cfgsheet').hidden=true;$('#gear').focus();}
 $('#gear').onclick=cfgOpen;
 document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{if(b.dataset.lang===LANG)return;hush();setLang(b.dataset.lang);loadVoices();gCache.clear();if(!IS_PLAYER&&S.phase==='setup')render();});
@@ -705,13 +708,16 @@ function inGame(){return IS_PLAYER?!!(PS.joined&&!PS.kicked&&PS.pub.phase!=='end
 function goHome(){try{hush();}catch(e){}location.href=location.pathname;}
 $('#home').onclick=()=>{if(!inGame())return goHome();
  $('#homeq').textContent=IS_PLAYER?'Tu pourras revenir dans la partie depuis l’accueil, avec « Revenir dans ma partie ».':S.mode==='online'?'La partie est mise en pause pour tout le monde. Tu pourras la reprendre depuis l’accueil, avec « Reprendre la partie ».':'La partie est gardée : tu pourras la reprendre depuis l’accueil, avec « Reprendre la partie ».';
- ['#cfgmain','#cfgroles','#cfgend'].forEach(x=>$(x).hidden=true);$('#cfghome').hidden=false;$('#cfgsheet').hidden=false;$('#homeno').focus();};
+ ['#cfgmain','#cfgroles','#cfgend','#cfgall'].forEach(x=>$(x).hidden=true);$('#cfghome').hidden=false;$('#cfgsheet').hidden=false;$('#homeno').focus();};
 $('#homeno').onclick=()=>{$('#cfgsheet').hidden=true;$('#home').focus();};
 $('#homeyes').onclick=goHome;
 $('#cfgvol').oninput=e=>{S.cfg.vol=+e.target.value;duck(amb.ducked);};$('#cfgclose').onclick=cfgClose;
 $('#cfgsheet').addEventListener('click',e=>{if(e.target.id==='cfgsheet')cfgClose();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#cfgsheet').hidden)cfgClose();});
 $('#rolesbtn').onclick=()=>{const c=S.counts||{};const dd=k=>S.players.filter(p=>p.role===k&&!p.alive&&!p.hidden).length;$('#rolelist').innerHTML=ORDER.filter(k=>c[k]).map(k=>`<div class="dk${dd(k)>=c[k]?' gone':''}">${art(k)}<div><b>${c[k]>1?c[k]+' ':''}${plural(k,c[k])}${dd(k)?`<em> · ${(dd(k)>=c[k]?'':dd(k)+' ')+'éliminé'+(['voyante','sorciere','petitefille','servante','soeur'].includes(k)?'e':'')+(dd(k)>1?'s':'')}</em>`:''}</b><span>${esc(ROLES[k].s)}</span></div></div>`).join('');$('#cfgmain').hidden=true;$('#cfgroles').hidden=false;$('#rolesback').focus();};
+/* every role of the game, by family, with what it does */
+$('#allbtn').onclick=()=>{const T={loups:'Loups',village:'Village'};let g='';$('#alllist').innerHTML=ORDER.map(k=>{const R=ROLES[k];const h=R.g!==g?`<h3>${esc(g=R.g)}</h3>`:'';return h+`<div class="dk">${art(k)}<div><b>${esc(R.n)} <em>· ${T[R.camp]||'Solitaire'}</em></b><span>${esc(R.d)}</span></div></div>`;}).join('');$('#cfgmain').hidden=true;$('#cfgall').hidden=false;$('#cfgall').scrollTop=0;$('#allback').focus();};
+$('#allback').onclick=()=>{$('#cfgall').hidden=true;$('#cfgmain').hidden=false;$('#allbtn').focus();};
 $('#rolesback').onclick=()=>{$('#cfgroles').hidden=true;$('#cfgmain').hidden=false;$('#rolesbtn').focus();};
 $('#endask').onclick=()=>{$('#cfgmain').hidden=true;$('#cfgend').hidden=false;$('#endno').focus();};
 $('#endno').onclick=()=>{$('#cfgend').hidden=true;$('#cfgmain').hidden=false;$('#endask').focus();};

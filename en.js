@@ -804,4 +804,6 @@ window.LG_EN=[["Le vieux prêtre de {v} passait ses nuits dans la bibliothèque 
 ["Tout le monde a voté. Pointez maintenant du doigt la personne que vous avez choisie.","Everyone has voted. Now point at the person you chose."],
 ["Le résultat arrive dans quelques secondes…","The result is coming in a few seconds…"],
 ["Mettre en pause","Pause"],
-["Reprendre","Resume"]];
+["Reprendre","Resume"],
+["Découvrir tous les rôles","Discover all the roles"],
+["Tous les rôles","All the roles"]];
