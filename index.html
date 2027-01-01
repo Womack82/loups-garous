@@ -1669,7 +1669,7 @@ async function dawn(){
  const dead=kill(pairs);
  const notes=[];
  const m=pw('montreur')&&who('montreur');let bearGrowls=false;
- if(m){const L=nb(m.id,-1),R=nb(m.id,1);bearGrowls=[L,R].some(x=>x&&x.id!==m.id&&isWolf(x));notes.push(bearGrowls?`L’ours de ${m.name} grogne : un loup est assis tout près de son maître !`:`L’ours de ${m.name} reste silencieux.`);}
+ if(m){const L=nb(m.id,-1),R=nb(m.id,1);bearGrowls=[L,R].some(x=>x&&x.id!==m.id&&isWolf(x));/* the bear tamer stays secret: only the bear is named */notes.push(bearGrowls?'L’ours du montreur grogne : un loup est assis tout près de son maître !':'L’ours du montreur reste silencieux.');}
  if(S.crow!=null&&P(S.crow).alive)notes.push(`Le corbeau a désigné ${P(S.crow).name} : deux voix contre lui au prochain vote.`);
  if(S.mode==='tour'){const k=Object.keys(S.susp).filter(id=>P(+id).alive).sort((x,y)=>S.susp[y]-S.susp[x])[0];if(k!=null&&S.susp[k]>1)notes.push(`Pendant la nuit, ${S.susp[k]} villageois ont murmuré le nom de ${P(+k).name}.`);S.susp={};}
  const news=takeNews();if(news)notes.push(news);

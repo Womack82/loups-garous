@@ -796,4 +796,6 @@ window.LG_EN=[["Le vieux prêtre de {v} passait ses nuits dans la bibliothèque 
 ["éliminées","eliminated"],
 ["éliminée","eliminated"],
 ["Tu ne peux échanger ta carte que cette nuit, la première : ensuite, tu garderas celle que tu as.","You can only swap your card tonight, the first night: after that, you will keep the one you have."],
-["Les loups pointent d’abord du doigt la victime qu’ils veulent, pour se mettre d’accord en silence, puis la choisissent sur le téléphone.","The wolves first point at the victim they want, to agree in silence, then choose them on the phone."]];
+["Les loups pointent d’abord du doigt la victime qu’ils veulent, pour se mettre d’accord en silence, puis la choisissent sur le téléphone.","The wolves first point at the victim they want, to agree in silence, then choose them on the phone."],
+["L’ours du montreur grogne : un loup est assis tout près de son maître !","The tamer’s bear growls: a wolf is sitting right next to its master!"],
+["L’ours du montreur reste silencieux.","The tamer’s bear stays silent."]];
