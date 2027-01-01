@@ -102,7 +102,7 @@ body.athome #home{display:none}
 #gear:focus-visible,#cfgsheet button:focus-visible{outline:3px solid var(--seer);outline-offset:2px}
 body:has(#hvil:not(:empty)) main{padding-bottom:0}
 #hvil{max-width:var(--maxw,560px);margin:0 auto;padding:0 16px var(--mpb,24px)}#hvil:empty{display:none}
-#ver{margin:12px 0 0;text-align:center;font-size:12px;color:#8A8074}
+#cfgsheet #ver{margin:28px 0 0;text-align:center;font-size:12px;color:#8A8074}
 #cfgsheet{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
 #cfgsheet[hidden],#cfgsheet [hidden]{display:none}
 #cfghome,#cfgend{display:flex;flex-direction:column;gap:12px}#cfghome h2,#cfgend h2,#cfghome p,#cfgend p{margin-bottom:0}#cfghome p,#cfgend p{margin-bottom:6px}#cfghome button,#cfgend button{width:100%;margin:0}
@@ -409,7 +409,7 @@ body.player #mcrep,body.player #mcstop,body.player .novoice{display:none!importa
 <button id="rolesbtn" class="gonly">Les rôles de la partie</button>
 <button id="allbtn">Découvrir tous les rôles</button>
 <button id="endask" class="danger gonly">Terminer la partie</button>
-<button id="cfgclose">Fermer</button><p id="ver">Version 1.1 · 01.01.2027</p></div>
+<button id="cfgclose">Fermer</button><p id="ver">Version 1.2</p></div>
 <div id="cfgroles" hidden><h2>Les rôles de la partie</h2><div id="rolelist"></div><button id="rolesback">Retour</button></div>
 <div id="cfgall" hidden><h2>Tous les rôles</h2><div id="alllist"></div><button id="allback">Retour</button></div>
 <div id="cfgend" hidden><h2>Terminer la partie ?</h2><p>La partie en cours s’arrête et vous revenez à l’accueil. Les prénoms et les réglages sont gardés.</p>
